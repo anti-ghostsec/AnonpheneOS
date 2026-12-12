@@ -178,7 +178,7 @@ BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(ANONPHENE_KERNEL_DIR)/vendor_modules
 """
 
 
-def install(tree, codename, image, dist):
+def install_kernel(tree, codename, image, dist):
     dst = tree / "vendor" / "anonphene-kernel"
     if dst.exists():
         if not (dst / "kernel.mk").is_file():
@@ -293,7 +293,7 @@ def main(argv):
         return 1
     print(f"build-kernel: {codename}: {image}, {count} signed modules in {dist}")
     if do_install:
-        install(tree, codename, image, dist)
+        install_kernel(tree, codename, image, dist)
     return 0
 
 
