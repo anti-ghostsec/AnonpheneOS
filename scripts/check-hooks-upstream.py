@@ -57,6 +57,16 @@ FILES = {
     "system/netd/server/FwmarkServer.cpp": "system/netd/+/{ref}/server/FwmarkServer.cpp",
     "packages/apps/Launcher3/src/com/android/launcher3/allapps/PrivateProfileManager.java":
         "packages/apps/Launcher3/+/{ref}/src/com/android/launcher3/allapps/PrivateProfileManager.java",
+    # The build-system hooks. A path starting with / isn't under platform/ on the server.
+    "device/generic/common/gsi_product.mk": "/device/generic/common/+/{ref}/gsi_product.mk",
+    "device/generic/common/gsi_arm64.mk": "/device/generic/common/+/{ref}/gsi_arm64.mk",
+    "build/make/target/product/gsi/Android.bp": "build/+/{ref}/target/product/gsi/Android.bp",
+    "build/make/target/product/generic/Android.bp": "build/+/{ref}/target/product/generic/Android.bp",
+    "build/make/core/product.mk": "build/+/{ref}/core/product.mk",
+    "build/make/core/product_config.mk": "build/+/{ref}/core/product_config.mk",
+    "build/make/core/board_config.mk": "build/+/{ref}/core/board_config.mk",
+    "build/soong/cc/library.go": "build/soong/+/{ref}/cc/library.go",
+    "build/soong/android/namespace.go": "build/soong/+/{ref}/android/namespace.go",
 }
 
 GRAPHENEOS_BASE = "https://raw.githubusercontent.com/GrapheneOS"
@@ -71,9 +81,11 @@ GRAPHENEOS_FILES = {
         "platform_packages_apps_Settings/{tag}/res/values/strings_ext.xml",
     "frameworks/base/core/res/res/values/strings.xml":
         "platform_frameworks_base/{tag}/core/res/res/values/strings.xml",
+    "external/selinux/libselinux/src/android/android_device.c":
+        "platform_external_selinux/{tag}/libselinux/src/android/android_device.c",
 }
 GRAPHENEOS_HOOKS = {"hook_bootanimation", "hook_recovery_title", "hook_setupwizard_icon",
-                    "hook_branding_text"}
+                    "hook_branding_text", "hook_flags_without_kernel_support"}
 
 
 def fetch_url(url):
@@ -83,7 +95,8 @@ def fetch_url(url):
 
 
 def fetch(path):
-    req = urllib.request.Request(f"{BASE}/{path}?format=TEXT", headers={"User-Agent": "anonphene-hook-check"})
+    url = BASE.rsplit("/", 1)[0] + path if path.startswith("/") else f"{BASE}/{path}"
+    req = urllib.request.Request(f"{url}?format=TEXT", headers={"User-Agent": "anonphene-hook-check"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return base64.b64decode(r.read())
 
