@@ -83,8 +83,8 @@
   <project name="android_tools_extract-utils" path="tools/extract-utils" remote="lineage"
            revision="cb1891793d55bc15f1b5b0ee9a2490c819f60d0f" clone-depth="1" />
 
-  <!-- Pixel's power HAL library (libperfmgr), which LineageOS's power HAL is built on: AOSP's,
-       at the tree's own AOSP tag. -->
-  <project name="platform/hardware/google/pixel" path="hardware/google/pixel" remote="aosp"
-           revision="refs/tags/android-17.0.0_r1" clone-depth="1" />
+  <!-- Pixel's power HAL library (libperfmgr), which LineageOS's power HAL is built on (AOSP
+       doesn't publish this repo for Android 17; LineageOS keeps it current). -->
+  <project name="android_hardware_google_pixel" path="hardware/google/pixel" remote="lineage"
+           revision="8bd3c71cf2be40cfbe8f5a4b9bf5574ee9fbc624" clone-depth="1" />
 </manifest>
