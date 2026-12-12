@@ -316,6 +316,15 @@ FILES = {
         "        \"preinstalled-packages-media-product.xml\",\n"
         "    ],\n"
         "}\n"),
+    "external/selinux/libselinux/src/android/android_device.c": (
+        "#include <errno.h>\n"
+        "int selinux_android_setcontext2(void) {\n"
+        "\tif (grapheneos_flags != 0) {\n"
+        "\t\trc = setgrapheneos_flags(buf_for_hex_uint64);\n"
+        "\t\tif (rc < 0)\n"
+        "\t\t\tgoto err;\n"
+        "\t}\n"
+        "}\n"),
 }
 
 
@@ -389,6 +398,8 @@ class Apply(unittest.TestCase):
             # Checked after the VPN-owner check, before the uid is returned.
             self.assertLess(cs.index("getOwnerUid() != mDeps.getCallingUid()"), cs.index("getUserHandleForUid(uid)"))
             self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
+            dev = (t / "external/selinux/libselinux/src/android/android_device.c").read_text()
+            self.assertIn("if (rc < 0 && errno == ENOENT)\n\t\t\trc = 0;\n\t\tif (rc < 0)\n\t\t\tgoto err;", dev)
             gsi = (t / "device/generic/common/gsi_product.mk").read_text()
             self.assertIn("product/aosp_product.mk)", gsi)
             for app in ("Browser2", "Camera2", "messaging", "media_product"):

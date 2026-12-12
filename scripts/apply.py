@@ -816,6 +816,38 @@ def hook_setupwizard_icon(tree):
     return {} if p.read_text() == new else {p: new}
 
 
+def hook_flags_without_kernel_support(tree):
+    """libselinux: apps still start on a kernel without GrapheneOS's per-app process flags.
+
+    The zygote writes each app's restrictions (no dynamic code, no ptrace, ...) to
+    /proc/thread-self/attr/grapheneos_flags. Only kernels with GrapheneOS's SELinux changes have
+    that file; on any other kernel (every GSI phone, and a phone kernel before they're ported) the
+    write fails and so does every app start. If the file doesn't exist, the app starts without
+    those restrictions: the kernel can't enforce them anyway. A kernel that has the file still
+    fails closed on any other error.
+    """
+    p = tree / "external/selinux/libselinux/src/android/android_device.c"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if MARK in s:
+        return {}
+    old = """		rc = setgrapheneos_flags(buf_for_hex_uint64);
+		if (rc < 0)
+			goto err;
+"""
+    if s.count(old) != 1:
+        raise HookError("android_device.c: setgrapheneos_flags call not found once")
+    new = f"""		rc = setgrapheneos_flags(buf_for_hex_uint64);
+		/* {MARK}: a kernel without grapheneos_flags has no such attribute file */
+		if (rc < 0 && errno == ENOENT)
+			rc = 0;
+		if (rc < 0)
+			goto err;
+"""
+    return {p: s.replace(old, new)}
+
+
 # AOSP apps that GrapheneOS's tree doesn't have (it ships Vanadium, its own Camera and Messaging).
 # AOSP's Soong image lists still name them, and Soong refuses a tree with an undefined name in any
 # list, whichever product is built.
@@ -949,7 +981,8 @@ HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_sh
          hook_folder_gate, hook_launcher, hook_phone_number, hook_phone_blank, hook_mobile_data,
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
          hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
-         hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir, hook_gsi]
+         hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir, hook_gsi,
+         hook_flags_without_kernel_support]
 
 
 OURS = ".anonphene-copy"
