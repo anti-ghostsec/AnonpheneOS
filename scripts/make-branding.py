@@ -32,7 +32,7 @@ GLOW = "#2ef08c"
 
 # (kind, points or circle, fill, outlined). Drawn in order; outlined shapes get the dark edge.
 # A Doberman's head on a round slate disc, in the same build as Whisker's cat: black-and-tan
-# coat, cropped upright ears, a long muzzle, a keyhole on the forehead and glowing eyes.
+# coat, cropped upright ears, a short cute muzzle, a keyhole on the forehead and glowing eyes.
 TAN_D, TAN_L = "#bc5a32", "#d26a3f"      # tan markings, shadow and light side
 COAT_D, COAT_L = "#3c444c", "#4a535c"    # black coat, as dark slate
 BODY = [
@@ -53,19 +53,19 @@ BODY = [
     # tan brow spots
     ("polygon", "186,170 222,164 220,186 192,190", TAN_D, True),
     ("polygon", "326,170 290,164 292,186 320,190", TAN_L, True),
-    # long muzzle: tan sides, dark bridge
-    ("polygon", "256,236 218,236 200,320 222,394 256,394", TAN_D, True),
-    ("polygon", "256,236 294,236 312,320 290,394 256,394", TAN_L, True),
-    ("polygon", "238,228 274,228 280,332 232,332", COAT_L, True),
+    # short, round muzzle like the cat's: tan sides, a little dark bridge
+    ("polygon", "256,244 214,250 194,294 214,334 256,344", TAN_D, True),
+    ("polygon", "256,244 298,250 318,294 298,334 256,344", TAN_L, True),
+    ("polygon", "242,232 270,232 274,272 238,272", COAT_L, True),
     # chin
-    ("polygon", "228,394 284,394 272,424 240,424", TAN_D, True),
+    ("polygon", "236,344 276,344 268,364 244,364", TAN_D, True),
     # keyhole
     ("circle", (256, 150, 15), "#1d2125", False),
     ("polygon", "248,158 264,158 271,204 241,204", "#1d2125", False),
     # nose and mouth
-    ("polygon", "226,334 286,334 276,360 256,370 236,360", LINE, False),
-    ("polyline", "256,370 256,386", None, True),
-    ("polyline", "238,396 256,386 274,396", None, True),
+    ("polygon", "234,274 278,274 270,294 256,302 242,294", LINE, False),
+    ("polyline", "256,302 256,316", None, True),
+    ("polyline", "238,314 247,324 256,316 265,324 274,314", None, True),
 ]
 # The parts that glow: the eyes.
 GLOWING = [
