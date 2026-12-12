@@ -10,3 +10,6 @@ __pycache__/
 *.anon-tmp
 .vscode/
 .idea/
+# Built-in apps, fetched by scripts/fetch-apps.py.
+vendor/anonphene/apps/*/*.apk
+vendor/anonphene/apps/*/*.part

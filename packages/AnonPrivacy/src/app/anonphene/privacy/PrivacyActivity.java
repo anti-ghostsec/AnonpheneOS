@@ -32,6 +32,8 @@ import java.util.Set;
 /** AnonpheneOS's own page in Settings. Plain framework widgets, so it stays small. */
 public class PrivacyActivity extends Activity {
     private static final int PICK_SHRED = 1;
+    /** Read by AnonUpdates: 0 stops its checks. */
+    private static final String UPDATE_CHECKS = "anon_update_checks";
 
     private final List<Row> mRows = new ArrayList<>();
     private ArrayAdapter<Row> mAdapter;
@@ -86,16 +88,6 @@ public class PrivacyActivity extends Activity {
     private void rebuild() {
         ShareList sl = Store.shareList(this);
         mRows.clear();
-        // On a phone whose bootloader is unlocked (every GSI, or a Pixel left unlocked), say what
-        // that costs, first thing.
-        if (!"green".equals(SystemProperties.get("ro.boot.verifiedbootstate", ""))) {
-            mRows.add(new Row(getString(R.string.unlocked_warning), getString(R.string.unlocked_warning_summary),
-                    () -> new AlertDialog.Builder(this)
-                            .setTitle(R.string.unlocked_warning)
-                            .setMessage(R.string.unlocked_warning_detail)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()));
-        }
         java.util.Set<String> any = sl.ruleFor(null);
         mRows.add(new Row(getString(R.string.share_all),
                 any == null ? getString(R.string.share_all_summary_off)
@@ -148,11 +140,27 @@ public class PrivacyActivity extends Activity {
                                 getSystemService(android.os.PowerManager.class).reboot(null))
                         .setNegativeButton(R.string.cancel, null)
                         .show()));
+        boolean checks = android.provider.Settings.Global.getInt(getContentResolver(), UPDATE_CHECKS, 1) != 0;
+        mRows.add(new Row(getString(R.string.update_checks),
+                getString(checks ? R.string.update_checks_on : R.string.update_checks_off), () -> {
+                    android.provider.Settings.Global.putInt(getContentResolver(), UPDATE_CHECKS, checks ? 0 : 1);
+                    rebuild();
+                }));
         String level = SystemProperties.get("persist.log.tag", "");
         mRows.add(new Row(getString(R.string.logs),
                 "S".equals(level) ? getString(R.string.logs_on, level)
                         : getString(R.string.logs_off, level.isEmpty() ? "default" : level),
                 null));
+        // Last, as "about": on a phone whose bootloader is unlocked (every GSI, or a Pixel left
+        // unlocked), what that means.
+        if (!"green".equals(SystemProperties.get("ro.boot.verifiedbootstate", ""))) {
+            mRows.add(new Row(getString(R.string.unlocked_about), getString(R.string.unlocked_about_summary),
+                    () -> new AlertDialog.Builder(this)
+                            .setTitle(R.string.unlocked_about)
+                            .setMessage(R.string.unlocked_warning_detail)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()));
+        }
         mAdapter.notifyDataSetChanged();
     }
 

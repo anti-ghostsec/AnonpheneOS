@@ -1,0 +1,22 @@
+// Tells you when a new AnonpheneOS release is out. Its own small app, so nothing with
+// AnonpheneOS's privileged permissions has internet access.
+android_app {
+    name: "AnonUpdates",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    platform_apis: true,
+    certificate: "platform",
+    system_ext_specific: true,
+    required: ["default-permissions-anonphene-updates.xml"],
+    optimize: {
+        enabled: true,
+        shrink: true,
+    },
+}
+
+prebuilt_etc {
+    name: "default-permissions-anonphene-updates.xml",
+    src: "default-permissions-anonphene-updates.xml",
+    sub_dir: "default-permissions",
+    system_ext_specific: true,
+}

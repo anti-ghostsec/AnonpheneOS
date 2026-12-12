@@ -7,6 +7,9 @@
     <string name="config_defaultContentCaptureService" translatable="false"></string>
     <string name="config_defaultContentSuggestionsService" translatable="false"></string>
     <string name="config_defaultSystemCaptionsManagerService" translatable="false"></string>
+    <!-- Wisp is the browser links open in. Vanadium stays: it's Android's WebView, which other
+         apps use to show web pages, and it can still be picked as the browser. -->
+    <string name="config_defaultBrowser" translatable="false">io.github.wisp.browser</string>
     <!-- Notification history is never kept. -->
     <bool name="config_notificationHistoryEnabled">false</bool>
 </resources>

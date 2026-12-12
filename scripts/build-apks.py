@@ -26,6 +26,7 @@ LOCAL = Path.home() / ".local/opt"
 APPS = {
     "AnonSecureFolder": ["folderkey"],
     "AnonPrivacy": ["sharelist"],
+    "AnonUpdates": [],
 }
 
 

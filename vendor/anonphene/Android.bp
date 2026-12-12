@@ -11,3 +11,10 @@ prebuilt_etc {
     sub_dir: "sysconfig",
     system_ext_specific: true,
 }
+
+prebuilt_etc {
+    name: "anonphene-apps.xml",
+    src: "sysconfig/anonphene-apps.xml",
+    sub_dir: "sysconfig",
+    system_ext_specific: true,
+}

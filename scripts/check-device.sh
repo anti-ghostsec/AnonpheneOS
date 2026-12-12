@@ -51,13 +51,27 @@ else
     skip "pstore, batterystats files and SELinux denials need a userdebug build"
 fi
 
+echo "Built-in apps"
+for p in io.github.wisp.browser io.github.files.app io.github.inkwell.viewer io.github.anti_ghostsec.pawkey; do
+    [[ -n $(sh_ "pm list packages --user 0 $p") ]] && ok "$p is installed" || bad "$p isn't installed"
+done
+[[ -z $(sh_ "pm list packages --user 0 app.enclave") ]] && ok "Enclave isn't on the main side (only in the Secure Folder)" \
+    || bad "Enclave is installed on the main side"
+[[ $(sh_ "cmd role get-role-holders --user 0 android.app.role.BROWSER") == io.github.wisp.browser ]] \
+    && ok "Wisp is the browser" || bad "Wisp isn't the default browser"
+for p in app.attestation.auditor app.grapheneos.info com.android.gallery3d com.android.music com.android.egg; do
+    [[ -z $(sh_ "pm list packages $p") ]] && ok "$p isn't installed" || bad "$p is installed"
+done
+[[ $(sh_ getprop ro.anonphene.release) =~ ^[0-9]{10}$ ]] && ok "release number $(sh_ getprop ro.anonphene.release)" \
+    || bad "ro.anonphene.release isn't a release number (update checks can't compare)"
+
 echo "Secure Folder and the updater"
 [[ $(sh_ settings get secure private_space_auto_lock) == 0 ]] && ok "private profile locks with the phone" \
     || bad "private_space_auto_lock isn't 0 (folder wouldn't lock with the phone)"
 [[ -z $(sh_ "pm list packages app.seamlessupdate.client") ]] && ok "GrapheneOS's updater isn't installed" \
     || bad "GrapheneOS's updater (app.seamlessupdate.client) is installed"
 vbs=$(sh_ getprop ro.boot.verifiedbootstate)
-[[ $vbs == green ]] || echo "  note  verified boot is $vbs (bootloader unlocked): Settings → AnonpheneOS privacy shows the warning"
+[[ $vbs == green ]] || echo "  note  verified boot is $vbs (bootloader unlocked): Settings → AnonpheneOS privacy explains it (last row)"
 
 echo
 echo "$fails failed, $skips skipped."

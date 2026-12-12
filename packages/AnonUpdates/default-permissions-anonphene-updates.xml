@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AnonpheneOS's update notice may show a notification without asking first. It can still be
+     turned off in Settings, like any app's notifications. -->
+<exceptions>
+    <exception package="app.anonphene.updates">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />
+    </exception>
+</exceptions>

@@ -1,0 +1,66 @@
+// Made by scripts/fetch-apps.py --write from apps.json; edit that, not this.
+// The APKs are fetched (and checked) by scripts/fetch-apps.py before a build.
+
+android_app_import {
+    name: "AnonWisp",
+    product_specific: true,
+    presigned: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    arch: {
+        arm64: {
+            apk: "AnonWisp/arm64.apk",
+        },
+        x86_64: {
+            apk: "AnonWisp/x86_64.apk",
+        },
+    },
+}
+
+android_app_import {
+    name: "AnonFiles",
+    product_specific: true,
+    presigned: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    apk: "AnonFiles/any.apk",
+}
+
+android_app_import {
+    name: "AnonInkwell",
+    product_specific: true,
+    presigned: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    apk: "AnonInkwell/any.apk",
+}
+
+android_app_import {
+    name: "AnonPawKey",
+    product_specific: true,
+    presigned: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    arch: {
+        arm64: {
+            apk: "AnonPawKey/arm64.apk",
+        },
+        x86_64: {
+            apk: "AnonPawKey/x86_64.apk",
+        },
+    },
+}
+
+android_app_import {
+    name: "AnonEnclave",
+    product_specific: true,
+    presigned: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    apk: "AnonEnclave/any.apk",
+}

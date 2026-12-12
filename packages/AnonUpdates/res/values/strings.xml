@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AnonpheneOS updates</string>
+    <string name="channel">New AnonpheneOS releases</string>
+    <string name="title">AnonpheneOS update available</string>
+    <string name="text">Release %1$s is out. Tap to see what\'s new and how to install it.</string>
+</resources>

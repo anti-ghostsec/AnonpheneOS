@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 A = "{http://schemas.android.com/apk/res/android}"
-APPS = ["AnonSecureFolder", "AnonPrivacy"]
+APPS = ["AnonSecureFolder", "AnonPrivacy", "AnonUpdates"]
 
 
 def manifest(app):
@@ -58,8 +58,16 @@ class Xml(unittest.TestCase):
 
 class Privacy(unittest.TestCase):
     def test_no_internet_in_our_apps(self):
+        # Only AnonUpdates goes online (to ask GitHub for the newest release), and it has no
+        # privileged permissions or other app's data to leak.
         for app in APPS:
             perms = {e.get(A + "name") for e in manifest(app).iter("uses-permission")}
+            if app == "AnonUpdates":
+                self.assertEqual(perms, {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE",
+                                         "android.permission.POST_NOTIFICATIONS",
+                                         "android.permission.RECEIVE_BOOT_COMPLETED"})
+                self.assertNotIn("privileged: true", (ROOT / "packages/AnonUpdates/Android.bp").read_text())
+                continue
             self.assertNotIn("android.permission.INTERNET", perms, app)
 
     def test_no_backups(self):
@@ -152,6 +160,8 @@ class Privacy(unittest.TestCase):
         self.assertIn('parent="@android:style/Theme.DeviceDefault"', theme)  # dark, not DayNight
         self.assertIn('<item name="android:forceDarkAllowed">false</item>', theme)
         for app in APPS:
+            if manifest(app).find("application").find("activity") is None:
+                continue  # no screens (AnonUpdates only shows a notification)
             self.assertEqual(manifest(app).find("application").get(A + "theme"), "@style/Anon", app)
 
     def test_secure_folder_screens_are_secure(self):

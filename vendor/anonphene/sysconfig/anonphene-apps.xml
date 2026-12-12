@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by scripts/fetch-apps.py (with write) from apps/apps.json; edit that, not this.
+     Which side each built-in app is installed on: FULL is the main side, the PRIVATE
+     profile is the Secure Folder. -->
+<config>
+    <install-in-user-type package="io.github.wisp.browser">
+        <install-in user-type="FULL" />
+    </install-in-user-type>
+    <install-in-user-type package="io.github.files.app">
+        <install-in user-type="FULL" />
+    </install-in-user-type>
+    <install-in-user-type package="io.github.inkwell.viewer">
+        <install-in user-type="FULL" />
+    </install-in-user-type>
+    <install-in-user-type package="io.github.anti_ghostsec.pawkey">
+        <install-in user-type="FULL" />
+    </install-in-user-type>
+    <install-in-user-type package="app.enclave">
+        <install-in user-type="android.os.usertype.profile.PRIVATE" />
+    </install-in-user-type>
+</config>

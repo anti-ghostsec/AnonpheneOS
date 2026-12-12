@@ -154,7 +154,7 @@ def main():
             stubs.mkdir()
             problems += javac_errors(javac, stubs, [str(p) for p in (ROOT / "tools/stubs/src").rglob("*.java")], sysjar)
             strict = (sysjar, stubs)
-        for app in ("AnonSecureFolder", "AnonPrivacy"):
+        for app in ("AnonSecureFolder", "AnonPrivacy", "AnonUpdates"):
             problems += [f"{app}: {e}" for e in check_app(app, javac, sdk, tmp, strict)]
     finally:
         shutil.rmtree(tmp)

@@ -906,6 +906,7 @@ def copy_ours(tree):
         tree / "vendor/anonphene": HERE / "vendor/anonphene",
         tree / "packages/apps/AnonSecureFolder": HERE / "packages/AnonSecureFolder",
         tree / "packages/apps/AnonPrivacy": HERE / "packages/AnonPrivacy",
+        tree / "packages/apps/AnonUpdates": HERE / "packages/AnonUpdates",
     }
     for dst in copies:
         if (dst.exists() or dst.is_symlink()) and not (dst / OURS).is_file():
@@ -1025,7 +1026,7 @@ def apply(tree):
         except HookError as e:
             errors.append(f"{hook.__name__}: {e}")
     for dst in (tree / "vendor/anonphene", tree / "packages/apps/AnonSecureFolder",
-                tree / "packages/apps/AnonPrivacy"):
+                tree / "packages/apps/AnonPrivacy", tree / "packages/apps/AnonUpdates"):
         if (dst.exists() or dst.is_symlink()) and not (dst / OURS).is_file():
             errors.append(f"copy_ours: {dst.relative_to(tree)} exists and isn't ours; move it away first")
     if errors:

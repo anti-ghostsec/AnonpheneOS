@@ -4,8 +4,24 @@
 PRODUCT_PACKAGES += \
     AnonSecureFolder \
     AnonPrivacy \
+    AnonUpdates \
     privapp-permissions-anonphene.xml \
     anonphene-user-types.xml
+
+# anti-ghostsec's own apps, each signed by its own key so its own updates install
+# (vendor/anonphene/apps: fetched and checked by scripts/fetch-apps.py). Wisp is the
+# browser; Enclave goes only into the Secure Folder (sysconfig/anonphene-apps.xml).
+PRODUCT_PACKAGES += \
+    AnonWisp \
+    AnonFiles \
+    AnonInkwell \
+    AnonPawKey \
+    AnonEnclave \
+    anonphene-apps.xml
+
+# This build's release number (YYYYMMDDHH, set by scripts/build.sh), which AnonUpdates compares
+# with the newest GitHub release (tagged release-YYYYMMDDHH).
+PRODUCT_SYSTEM_EXT_PROPERTIES += ro.anonphene.release=$(ANONPHENE_RELEASE)
 
 PRODUCT_SYSTEM_EXT_PROPERTIES += $(shell sed -e '/^\s*\#/d' -e '/^\s*$$/d' vendor/anonphene/config/anonphene.prop)
 
@@ -26,7 +42,15 @@ PRODUCT_PACKAGES_REMOVE += \
     PrintRecommendationService \
     BuiltInPrintService \
     BookmarkProvider \
-    Traceur
+    Traceur \
+    Auditor \
+    InfoApp \
+    Gallery2 \
+    Music \
+    EasterEgg \
+    LogViewer
+# Auditor checks a Pixel's hardware attestation (no use on most phones); InfoApp is
+# GrapheneOS's release notes; Inkwell replaces Gallery2; LogViewer has no logs to show.
 
 # perfetto, incidentd and dumpstate stay in the image because other parts
 # depend on them, but they only start when asked: anonphene.prop turns

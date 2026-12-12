@@ -60,6 +60,9 @@ adds:
 | Lock everything at once | Restart from the power menu | Settings → AnonpheneOS privacy → Restart to lock everything |
 | Phones | Supported Pixels | Supported Pixels in full; most unlockable phones as a GSI |
 | Name and logo on the phone | GrapheneOS | AnonpheneOS: starting screen, setup wizard, recovery and Settings texts |
+| Browser | Vanadium | Wisp (Vanadium stays as Android's WebView and can still be picked) |
+| Built-in apps | GrapheneOS's set | Plus Wisp, Files, Inkwell and PawKey; Enclave inside the Secure Folder. Without Auditor, the release-notes app, Gallery, Music, the Easter egg, LogViewer, screensavers, printing and tracing |
+| Update notices | GrapheneOS's updater (Pixels) | About once a day, asks GitHub for the newest release and tells you; can be turned off |
 
 **Servers.** Settings and the setup wizard call the servers and proxies the phone can use for
 location, connectivity checks, GPS assistance and similar "Privacy server" or "Privacy proxy".
@@ -109,6 +112,16 @@ The sending app is taken from who really opened the share sheet, not from what i
 
 ## Works with the other anti-ghostsec apps
 
+AnonpheneOS comes with [Wisp](https://github.com/anti-ghostsec/wisp) (the browser links open
+in), [Files](https://github.com/anti-ghostsec/PawFiles),
+[Inkwell](https://github.com/anti-ghostsec/inkwell) (pictures and comics) and
+[PawKey](https://github.com/anti-ghostsec/PawKey) on the main side, and
+[Enclave](https://github.com/anti-ghostsec/Enclave) in the Secure Folder. Each is the release
+pinned in `vendor/anonphene/apps/apps.json` (its SHA-256 and signing certificate are checked
+before a build uses it) and keeps its own signature, so each app's own updates install over it.
+`scripts/fetch-apps.py --bump` moves them all to their newest releases, refusing any signed with
+another key.
+
 - **[Enclave](https://github.com/anti-ghostsec/Enclave)** runs inside the Secure Folder. Its own
   folder browser works there, and its share list shows *Outside Secure Folder* to get files out.
 - **[Whisker](https://github.com/anti-ghostsec/whisker)** and
@@ -142,8 +155,10 @@ scripts/build.sh <Pixel codename | gsi | emulator> <GrapheneOS release tag>
 The phone never needs that much: it only receives the finished image, about 1 to 2 GB. A rented
 cloud machine for a few hours is the usual way to build without such a PC.
 
-There are no prebuilt images yet. Releases will be signed with AnonpheneOS's own keys and built
-from `v*` tags.
+There are no prebuilt images yet. Releases will be signed with AnonpheneOS's own keys. Each
+build carries a release number (`ro.anonphene.release`, YYYYMMDDHH, set by `build.sh` or by
+`ANONPHENE_RELEASE`); publish it on GitHub as the tag `release-<number>` so phones on older
+releases are told about it.
 
 ## Tests
 
@@ -223,8 +238,11 @@ resources, the no-logs settings, and a scan for private details.
   unencrypted by the folder's key (it's still covered by the phone's own encryption).
 - **The dialer code needs a dialer that sends secret codes.** The included one does; some
   third-party dialers don't.
-- **No update server yet.** Updates mean building and flashing a new image. GrapheneOS's own
-  updater isn't built in (it would check GrapheneOS's release server for nothing).
+- **Updates are a notice, not an install.** About once a day, at no set time, the phone asks
+  GitHub which AnonpheneOS release is newest (it only reads the release's name; GitHub sees the
+  phone's IP address) and shows a notification for a newer one. Installing it means flashing the
+  new image, as on the first install. Settings → AnonpheneOS privacy → Check for updates turns
+  the checks off. GrapheneOS's own updater isn't built in.
 - **Two VPN details need a device test.** A folder VPN's connection made while the main VPN was
   one network keeps that network's mark when the main VPN reconnects as another; Android's
   routing rules send packets marked for a network that's gone nowhere (they're dropped, not sent

@@ -18,6 +18,10 @@ target=${1:?a Pixel codename, gsi or emulator}
 # OFFICIAL_BUILD adds GrapheneOS's updater, which checks GrapheneOS's release server; an
 # AnonpheneOS phone never contacts it.
 unset OFFICIAL_BUILD
+# The release number this build carries (ro.anonphene.release); publish it on GitHub as the tag
+# release-$ANONPHENE_RELEASE so phones on older releases are told about it.
+export ANONPHENE_RELEASE=${ANONPHENE_RELEASE:-$(date -u +%Y%m%d%H)}
+[[ $ANONPHENE_RELEASE =~ ^[0-9]{10}$ ]] || { echo "build.sh: ANONPHENE_RELEASE must be YYYYMMDDHH" >&2; exit 1; }
 tag=${2:?GrapheneOS release tag}
 src=${3:-$HOME/anonphene-src}
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -51,6 +55,11 @@ repo init -u https://github.com/GrapheneOS/platform_manifest.git -b "refs/tags/$
 )
 repo sync -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
 
+# The built-in apps (Wisp, Files, Inkwell, PawKey, Enclave): pinned releases, each checked
+# against its SHA-256 and signing certificate before it's used.
+APKSIGNER_JAR="$src/prebuilts/sdk/tools/linux/lib/apksigner.jar" \
+JAVA="$src/prebuilts/jdk/jdk21/linux-x86/bin/java" \
+    python3 "$here/scripts/fetch-apps.py"
 python3 "$here/scripts/apply.py" "$src"
 
 if [[ ${gsi_keys_missing:-0} == 1 ]]; then
