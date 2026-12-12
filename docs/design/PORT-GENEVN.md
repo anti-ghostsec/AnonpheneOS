@@ -1,0 +1,116 @@
+# Port plan: Moto G Stylus 5G (2023), genevn
+
+A plan only: nothing here is built or tested yet. Goal: AnonpheneOS on phones LineageOS supports,
+starting with genevn (XT2315-1/-4/-5, Snapdragon 6 Gen 1 / SM6450 "parrot"), using LineageOS's
+device support instead of the generic GSI.
+
+## Why not the GSI here
+
+genevn's stock vendor side is Android 12 level (`ro.board.api_level=31`, vendor manifest
+`target-level="6"`). GrapheneOS's current base has framework compatibility matrices only from level
+7 up, and AT&T calls need Qualcomm's IMS stack, which a GSI can't carry. The GSI stays the route
+for phones whose vendor is level 7 or newer.
+
+## What LineageOS uses (lineage-24.0)
+
+From `lineage.dependencies` in each tree:
+
+| Path | Repo (github.com/LineageOS) |
+|---|---|
+| device/motorola/genevn | android_device_motorola_genevn |
+| device/motorola/sm7435-common | android_device_motorola_sm7435-common |
+| kernel/motorola/sm7435 | android_kernel_motorola_sm7435 (Linux 5.10) |
+| kernel/motorola/sm7435-modules | android_kernel_motorola_sm7435-modules (Qualcomm out-of-tree drivers) |
+| kernel/motorola/sm7435-devicetrees | android_kernel_motorola_sm7435-devicetrees |
+| hardware/motorola | android_hardware_motorola |
+
+Pulled in through the trees' makefiles (part of LineageOS's own manifest, not the dependency files):
+`hardware/qcom-caf/common`, `hardware/qcom-caf/sm8450` (audio, display, media HALs for parrot),
+`device/qcom/sepolicy_vndr`, `vendor/qcom/opensource/*` (usb, vibrator, data and others),
+`hardware/lineage/interfaces` (power-libperfmgr, health, livedisplay, touch),
+`device/lineage/sepolicy`, and `vendor/lineage` build machinery: building the kernel from source
+(`TARGET_KERNEL_SOURCE`, `TARGET_KERNEL_EXT_MODULES`), choosing the qcom-caf variant, reserved
+sizes. Proprietary files: `vendor/motorola/genevn` and `vendor/motorola/sm7435-common`
+(TheMuppets mirrors them; we extract them ourselves instead, see Licensing).
+
+**Both blockers have a route:**
+- **FCM level:** LineageOS builds its own vendor image with `vintf/manifest.xml`
+  `target-level="7"` and qcom-caf's compatibility matrices, so the Android 12 stock vendor isn't
+  used. Level 7 is the lowest this base supports, so it fits with no matrix changes.
+- **IMS (VoLTE, Wi-Fi calling):** the common tree ships Moto's and Qualcomm's IMS stack from the
+  stock firmware (ImsService, qcril IMS modules, `ims-ext-common`) with four small patches
+  (`ims-patches/`). Whether AT&T VoLTE, SMS and Wi-Fi calling work on official LineageOS for
+  genevn isn't confirmed anywhere public: that's test step 2 below, before any porting.
+
+## Where it meets GrapheneOS
+
+- **Build machinery.** GrapheneOS has no `vendor/lineage`. Kernel-from-source, the qcom-caf
+  variant choice and Lineage's soong config namespaces need porting into `vendor/anonphene`
+  (a small subset of vendor/lineage), or the kernel is built on its own with its scripts and
+  dropped in as a prebuilt. The second is simpler to start with.
+- **Lineage-only parts.** The trees reference `LineageSdk*`, `LineageSystemUIResDevice`,
+  `LineageApertureAppCommon` and vendor.lineage.* HALs (livedisplay, touch, powershare,
+  health charging control). The HALs are vendor-side and can stay (with their small interface
+  repo); the SDK and app overlays are dropped.
+- **Kernel.** Motorola's 5.10 kernel as LineageOS maintains it, not GrapheneOS's hardened Pixel
+  kernels. Security fixes depend on LineageOS and Motorola merging Linux stable and Qualcomm
+  bulletins.
+- **hardened_malloc.** It's the system allocator for every process, including vendor ones that
+  run Qualcomm and Moto blobs (camera, IMS, RIL). Blobs with memory bugs that stock tolerates
+  will crash; GrapheneOS handles this on Pixels with per-binary compatibility exceptions, and the
+  same will be needed here, found by testing.
+- **Memory tagging.** SM6450's Cortex-A78/A55 cores have no MTE. GrapheneOS's MTE protections
+  don't exist on this phone.
+- **SELinux.** GrapheneOS's policy is stricter than AOSP's; Qualcomm's `sepolicy_vndr` and the
+  device policy will hit neverallow rules and denials. Expect several build and boot rounds.
+- **Framework.** GrapheneOS's framework changes stay; LineageOS's framework additions mostly
+  aren't needed. Qualcomm audio/display extensions (`TARGET_USES_QCOM_MM_AUDIO`, perf hints)
+  may need small framework bits; those show up as build errors or missing features.
+
+## What can't carry over (for the docs)
+
+- **Verified boot with our key.** Motorola's bootloader can't be relocked with a custom key, so
+  the bootloader stays unlocked: someone with the phone can flash a changed system unnoticed.
+  Never relock it with AnonpheneOS on it.
+- **No memory tagging** (hardware lacks MTE).
+- **No secure element.** Keys and passphrase throttling rely on Qualcomm's TEE, weaker than a
+  Pixel's Titan chip. The Secure Folder's Argon2id passphrase and keyfiles carry the weight.
+- **Firmware and vendor blobs stay at stock's last release** (here: May 2026 patch level), and
+  end when Motorola stops updating the phone. Modem and TEE fixes can't come from us.
+- **Kernel hardening** is LineageOS's, not GrapheneOS's.
+- **Hardware attestation (Auditor)** can't vouch for the OS.
+
+## Licensing
+
+- Keep every copyright header and NOTICE in LineageOS's trees (Apache-2.0); our changes go in
+  our own commits or forks, credited.
+- The kernel is GPL-2.0: each release publishes the exact kernel source, config and our changes
+  (a tagged fork), linked from the release notes.
+- Proprietary files are never committed. A build extracts them with the tree's own
+  `extract-files.py` from the stock firmware package for build U1TGNS34.42-86-2-38, the same
+  version the phone runs. Images that contain them follow the same practice as LineageOS.
+
+## Testing order and safety limits
+
+1. On stock: save the full stock firmware for U1TGNS34.42-86-2-38 on the laptop first, then
+   check AT&T calls, SMS and VoLTE as the reference.
+2. Official LineageOS for genevn (its own install guide): check AT&T calls, SMS, VoLTE,
+   Wi-Fi calling, camera, fingerprint. If calls fail here, stop: the port can't fix it.
+3. Our build of the device with LineageOS's trees on the GrapheneOS base.
+
+Limits for every flash: genevn images only; never flash or erase `xbl`, `abl`, `persist`,
+`modemst1`, `modemst2` or `fsg`; no firmware downgrade; never relock on custom software; back to
+stock with Motorola's Software Fix / Rescue and Smart Assistant from the saved firmware.
+
+## Build plan on this PC (16 threads, 30 GB RAM; builds get 2 cores, 3 jobs)
+
+- One tree: add the LineageOS repos to the GrapheneOS tree with a local manifest
+  (`.repo/local_manifests/genevn.xml`), pinned to commits, instead of a second ~150 GB tree.
+  Disk: about 10 GB of repos, and the GSI's `out/` must be removed first (the device build needs
+  its own ~100 GB).
+- Order: (a) kernel and modules alone with LineageOS's build scripts, to prove the toolchain;
+  (b) `m nothing` for genevn to clear Soong and Make errors (missing Lineage pieces) in small
+  rounds; (c) full build: about a day on 3 jobs the first time, hours after that; (d) sign with
+  separate genevn keys (never the GSI's).
+- `apply.py` gets a genevn product (`anonphene_genevn`) that inherits LineageOS's device tree,
+  our product, and GrapheneOS's handheld product, so all AnonpheneOS hooks apply unchanged.
