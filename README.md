@@ -1,5 +1,7 @@
 # AnonpheneOS
 
+<img src="branding/anonphene-logo.svg" alt="AnonpheneOS logo: a dog with a keyhole on its forehead" width="160">
+
 A private, light Android built on [GrapheneOS](https://grapheneos.org), for Pixels and, as a generic system image, most other phones with an unlockable bootloader.
 
 **Early testing only.** No phone image has been built yet. The two system apps run on the Android emulator, and the rest is source that hasn't been built. Don't put anything you care about on it.

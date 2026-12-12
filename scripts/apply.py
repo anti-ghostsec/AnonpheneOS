@@ -773,10 +773,100 @@ def hook_private_lock(tree):
     return {p: s[:at] + new + s[at + len(old):]}
 
 
+def hook_bootanimation(tree):
+    """branding/Android.bp: GrapheneOS's boot animation module gets another name, so the
+    products' "bootanimation_zip" is AnonpheneOS's (vendor/anonphene/branding)."""
+    p = tree / "branding/Android.bp"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: AnonpheneOS's boot animation" in s:
+        return {}
+    old = 'name: "bootanimation_zip",'
+    if s.count(old) != 1:
+        raise HookError('branding/Android.bp: name: "bootanimation_zip" not found once')
+    at = s.index(old)
+    line = s.rfind("\n", 0, at) + 1
+    ind = s[line:at]
+    new = (f"// {MARK}: AnonpheneOS's boot animation (vendor/anonphene/branding) takes this name.\n"
+           f'{ind}name: "grapheneos_bootanimation_zip",')
+    return {p: s[:at] + new + s[at + len(old):]}
+
+
+def hook_recovery_title(tree):
+    """Recovery's title line says AnonpheneOS."""
+    p = tree / "bootable/recovery/recovery.cpp"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if '"AnonpheneOS Recovery"' in s:
+        return {}
+    old = '"GrapheneOS Recovery"'
+    if s.count(old) != 1:
+        raise HookError('recovery.cpp: "GrapheneOS Recovery" not found once')
+    return {p: s.replace(old, f'"AnonpheneOS Recovery" /* {MARK} */')}
+
+
+def hook_setupwizard_icon(tree):
+    """The setup wizard's welcome and finish screens show AnonpheneOS's logo."""
+    p = tree / "packages/apps/SetupWizard2/res/drawable/grapheneos_icon.xml"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    new = (HERE / "vendor/anonphene/branding/setupwizard_icon.xml").read_text()
+    return {} if p.read_text() == new else {p: new}
+
+
+# Settings choices that name a server or proxy run by GrapheneOS. They aren't renamed to
+# AnonpheneOS: that would say the phone talks to AnonpheneOS when it doesn't. docs/DETAILS.md
+# says who runs them.
+SERVER_WORDS = [
+    ("a network-based service hosted by GrapheneOS", "a privacy-preserving network service"),
+    ("GrapheneOS Apple proxy", "Apple privacy proxy"),
+    ("a GrapheneOS proxy", "a privacy proxy"),
+    ("GrapheneOS proxy", "Privacy proxy"),
+    ("GrapheneOS server", "Privacy server"),
+]
+BRANDED_RES = ["packages/apps/Settings/res", "packages/apps/SetupWizard2/res",
+               "frameworks/base/core/res/res"]
+# A <string> or <item>, its text allowed only inline markup (no comments, no nested lists).
+_INLINE = r"(?:xliff:g|b|i|u|a)"
+_STRING = re.compile(r"(<(string|item)(?=[\s>])[^>]*>)"
+                     r"([^<]*(?:<" + _INLINE + r"\b[^>]*>[^<]*</" + _INLINE + r">[^<]*)*)"
+                     r"(</\2>)")
+
+
+def hook_branding_text(tree):
+    """Text on the phone says AnonpheneOS, not GrapheneOS (strings and list items in every
+    language; names, comments and code are left alone)."""
+    changed = {}
+    for res in BRANDED_RES:
+        d = tree / res
+        if not d.is_dir():
+            raise HookError(f"missing {res}")
+        for p in sorted(d.glob("values*/*.xml")):
+            s = p.read_text()
+            if "GrapheneOS" not in s:
+                continue
+
+            def fix(m):
+                text = m.group(3)
+                for old, new in SERVER_WORDS:
+                    text = text.replace(old, new)
+                return m.group(1) + text.replace("GrapheneOS", "AnonpheneOS") + m.group(4)
+
+            new = _STRING.sub(fix, s)
+            if new != s:
+                changed[p] = new
+    if not changed and not any((tree / r / "values/strings.xml").exists() for r in BRANDED_RES):
+        raise HookError("no string files found to rebrand")
+    return changed
+
+
 HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_share_tabs,
          hook_folder_gate, hook_launcher, hook_phone_number, hook_phone_blank, hook_mobile_data,
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
-         hook_hide_folder_app, hook_private_lock]
+         hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
+         hook_setupwizard_icon, hook_branding_text]
 
 
 OURS = ".anonphene-copy"

@@ -186,6 +186,40 @@ FILES = {
         "                        .setMediaSharedWithParent(false));\n"
         "    }\n"
         "}\n"),
+    "branding/Android.bp": (
+        "prebuilt_media {\n"
+        "    name: \"bootanimation_zip\",\n"
+        "    src: \"bootanimation/1080.zip\",\n"
+        "}\n"),
+    "bootable/recovery/recovery.cpp": (
+        "  title_lines.insert(std::begin(title_lines), \"GrapheneOS Recovery\");\n"),
+    "packages/apps/SetupWizard2/res/drawable/grapheneos_icon.xml": "<vector android:tint=\"x\"/>\n",
+    "packages/apps/SetupWizard2/res/values/strings.xml": (
+        "<resources>\n"
+        "    <string name=\"welcome_to_grapheneos\">Welcome to GrapheneOS</string>\n"
+        "    <string name=\"nl_desc\">Sent to an Apple server through a GrapheneOS proxy only.</string>\n"
+        "</resources>\n"),
+    "packages/apps/Settings/res/values/strings_ext.xml": (
+        "<resources>\n"
+        "    <!-- GrapheneOS: a comment stays -->\n"
+        "    <string name=\"conn_checks_grapheneos_server\">GrapheneOS server</string>\n"
+        "    <string name=\"loc_grapheneos_apple_proxy\">GrapheneOS Apple proxy</string>\n"
+        "    <string name=\"aep\">Disables some of the GrapheneOS exploit protections</string>\n"
+        "</resources>\n"),
+    "packages/apps/Settings/res/values-de/strings_ext.xml": (
+        "<resources>\n"
+        "    <string name=\"aep\">Einige GrapheneOS-Schutzmaßnahmen</string>\n"
+        "</resources>\n"),
+    "frameworks/base/core/res/res/values/strings.xml": (
+        "<resources>\n"
+        "    <string name=\"deprecated_abi_message_grapheneos\">Not compatible with GrapheneOS.</string>\n"
+        "    <string name=\"ok\">OK</string>\n"
+        "    <string name=\"tag\">Use <xliff:g id=\"x\">%s</xliff:g> on GrapheneOS</string>\n"
+        "    <string-array name=\"providers\">\n"
+        "        <!-- The GrapheneOS provider -->\n"
+        "        <item>app.grapheneos.networklocation</item>\n"
+        "    </string-array>\n"
+        "</resources>\n"),
     "system/netd/server/FwmarkServer.cpp": (
         "#include <android-base/properties.h>\n"
         "namespace android {\n"
@@ -252,7 +286,7 @@ def make_tree(d, skip=()):
 
 
 def snapshot(d):
-    return {str(p.relative_to(d)): p.read_text() for p in Path(d).rglob("*")
+    return {str(p.relative_to(d)): p.read_bytes() for p in Path(d).rglob("*")
             if p.is_file() and ".git" not in p.relative_to(d).parts}
 
 
@@ -312,6 +346,27 @@ class Apply(unittest.TestCase):
             # Checked after the VPN-owner check, before the uid is returned.
             self.assertLess(cs.index("getOwnerUid() != mDeps.getCallingUid()"), cs.index("getUserHandleForUid(uid)"))
             self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
+            # Branding: the boot animation module, recovery, the wizard's logo, and text.
+            self.assertIn('name: "grapheneos_bootanimation_zip"', (t / "branding/Android.bp").read_text())
+            self.assertIn('"AnonpheneOS Recovery"', (t / "bootable/recovery/recovery.cpp").read_text())
+            self.assertEqual((t / "packages/apps/SetupWizard2/res/drawable/grapheneos_icon.xml").read_text(),
+                             (apply.HERE / "vendor/anonphene/branding/setupwizard_icon.xml").read_text())
+            wiz = (t / "packages/apps/SetupWizard2/res/values/strings.xml").read_text()
+            self.assertIn(">Welcome to AnonpheneOS<", wiz)
+            self.assertIn("through a privacy proxy only", wiz)
+            self.assertIn('name="welcome_to_grapheneos"', wiz)
+            ext = (t / "packages/apps/Settings/res/values/strings_ext.xml").read_text()
+            self.assertIn(">Privacy server<", ext)
+            self.assertIn(">Apple privacy proxy<", ext)
+            self.assertIn("some of the AnonpheneOS exploit", ext)
+            self.assertIn("<!-- GrapheneOS: a comment stays -->", ext)
+            self.assertIn("Einige AnonpheneOS-Schutz", (t / "packages/apps/Settings/res/values-de/strings_ext.xml").read_text())
+            fw = (t / "frameworks/base/core/res/res/values/strings.xml").read_text()
+            self.assertIn("compatible with AnonpheneOS.", fw)
+            self.assertIn('name="deprecated_abi_message_grapheneos"', fw)
+            self.assertIn('</xliff:g> on AnonpheneOS</string>', fw)
+            self.assertIn("<!-- The GrapheneOS provider -->", fw)
+            self.assertIn("<item>app.grapheneos.networklocation</item>", fw)
             ut = next(t.rglob("UserTypeFactory.java")).read_text()
             # Only the private profile changes; other profile types keep their setting.
             priv = ut[ut.index("getDefaultTypeProfilePrivate"):]

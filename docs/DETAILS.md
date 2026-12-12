@@ -59,6 +59,13 @@ adds:
 | Shredding files | No | Settings → AnonpheneOS privacy → Shred files |
 | Lock everything at once | Restart from the power menu | Settings → AnonpheneOS privacy → Restart to lock everything |
 | Phones | Supported Pixels | Supported Pixels in full; most unlockable phones as a GSI |
+| Name and logo on the phone | GrapheneOS | AnonpheneOS: starting screen, setup wizard, recovery and Settings texts |
+
+**Servers.** Settings and the setup wizard call the servers and proxies the phone can use for
+location, connectivity checks, GPS assistance and similar "Privacy server" or "Privacy proxy".
+They are GrapheneOS's: AnonpheneOS runs none of its own. They're named that way so the phone
+doesn't claim AnonpheneOS runs them. Each can be switched off or to the standard one in Settings.
+The logo and starting screen are drawn by `scripts/make-branding.py`.
 
 ## The Secure Folder
 

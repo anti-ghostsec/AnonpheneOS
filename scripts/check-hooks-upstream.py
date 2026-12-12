@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Run scripts/apply.py against the real upstream files it changes, fetched from AOSP.
 
-    scripts/check-hooks-upstream.py [ref]        (default: refs/heads/main)
+    scripts/check-hooks-upstream.py [ref] [GrapheneOS tag]   (default: refs/heads/main, none)
 
 Downloads only those few files, from android.googlesource.com, into a temporary tree and
 applies every hook there. It shows whether each anchor still matches upstream code without a
 full source sync. GrapheneOS is based on AOSP but changes some files, so a full sync of the
 GrapheneOS tag is still the final word. Nothing is written outside the temporary tree.
+
+Some hooks change files only GrapheneOS has (its branding, setup wizard and Settings texts).
+Those are fetched from GrapheneOS's GitHub at the tag given (e.g. 2026111800), and skipped
+without one.
 """
 
 import base64
@@ -53,6 +57,28 @@ FILES = {
         "packages/apps/Launcher3/+/{ref}/src/com/android/launcher3/allapps/PrivateProfileManager.java",
 }
 
+GRAPHENEOS_BASE = "https://raw.githubusercontent.com/GrapheneOS"
+GRAPHENEOS_FILES = {
+    "branding/Android.bp": "branding/{tag}/Android.bp",
+    "bootable/recovery/recovery.cpp": "platform_bootable_recovery/{tag}/recovery.cpp",
+    "packages/apps/SetupWizard2/res/drawable/grapheneos_icon.xml":
+        "platform_packages_apps_SetupWizard2/{tag}/res/drawable/grapheneos_icon.xml",
+    "packages/apps/SetupWizard2/res/values/strings.xml":
+        "platform_packages_apps_SetupWizard2/{tag}/res/values/strings.xml",
+    "packages/apps/Settings/res/values/strings_ext.xml":
+        "platform_packages_apps_Settings/{tag}/res/values/strings_ext.xml",
+    "frameworks/base/core/res/res/values/strings.xml":
+        "platform_frameworks_base/{tag}/core/res/res/values/strings.xml",
+}
+GRAPHENEOS_HOOKS = {"hook_bootanimation", "hook_recovery_title", "hook_setupwizard_icon",
+                    "hook_branding_text"}
+
+
+def fetch_url(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "anonphene-hook-check"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
 
 def fetch(path):
     req = urllib.request.Request(f"{BASE}/{path}?format=TEXT", headers={"User-Agent": "anonphene-hook-check"})
@@ -62,6 +88,7 @@ def fetch(path):
 
 def main(argv):
     ref = argv[1] if len(argv) > 1 else "refs/heads/main"
+    tag = argv[2] if len(argv) > 2 else None
     spec = importlib.util.spec_from_file_location("apply", HERE / "apply.py")
     apply = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(apply)
@@ -75,8 +102,19 @@ def main(argv):
                 return 2
             (tree / dst).parent.mkdir(parents=True, exist_ok=True)
             (tree / dst).write_bytes(data)
+        for dst, src in (GRAPHENEOS_FILES.items() if tag else ()):
+            try:
+                data = fetch_url(f"{GRAPHENEOS_BASE}/{src.format(tag=tag)}")
+            except OSError as e:
+                print(f"couldn't fetch {dst}: {e}", file=sys.stderr)
+                return 2
+            (tree / dst).parent.mkdir(parents=True, exist_ok=True)
+            (tree / dst).write_bytes(data)
         ok = True
         for hook in apply.HOOKS:
+            if hook.__name__ in GRAPHENEOS_HOOKS and not tag:
+                print(f"skip  {hook.__name__}: GrapheneOS-only (give a GrapheneOS tag)")
+                continue
             try:
                 changed = hook(tree)
                 print(f"ok    {hook.__name__}: {len(changed)} file(s)")

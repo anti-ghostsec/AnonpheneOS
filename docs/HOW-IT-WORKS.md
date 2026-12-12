@@ -9,6 +9,7 @@ Where each feature lives, and what it relies on.
 | `packages/AnonPrivacy/` | *AnonpheneOS privacy* in Settings: share lists, cleaning, shredding |
 | `hooks/` | Code copied into GrapheneOS's own modules |
 | `scripts/apply.py` | Copies the above into a GrapheneOS tree and hooks it up |
+| `scripts/make-branding.py` | Draws the logo, the starting screen and the setup wizard's icon |
 | `tests/` | Checks that run on any PC with Python 3 |
 
 ## No logs

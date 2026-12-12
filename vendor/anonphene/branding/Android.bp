@@ -1,0 +1,10 @@
+// AnonpheneOS's starting screen, in place of GrapheneOS's. scripts/apply.py renames
+// GrapheneOS's own module (branding/Android.bp), so the products' "bootanimation_zip" is this.
+// The frames are a fixed size and centred, so one file fits every screen.
+prebuilt_media {
+    name: "bootanimation_zip",
+    product_specific: true,
+    filename: "bootanimation.zip",
+    symlinks: ["bootanimation-dark.zip"],
+    src: "bootanimation.zip",
+}
