@@ -230,6 +230,11 @@ resources, the no-logs settings, and a scan for private details.
 - **The GSI is weaker than the Pixel build.** Its bootloader stays unlocked, so someone with the
   phone could flash a modified system unnoticed, and the folder is only as strong as the
   phone's own secure hardware plus your passphrase and keyfiles. It's also less tested.
+- **Phones built from LineageOS's trees (first: the Moto G Stylus 5G 2023) keep the stock
+  vendor blobs**, and those blobs link old libraries. protobuf 3.9.1 (2019) is built from source
+  for them alone and gets no upstream fixes. Qualcomm's GPS assistance download (XTRA) and its
+  upload agent (QCC) are left out, so the first GPS fix after a while takes longer. See
+  docs/design/PORT-GENEVN.md.
 - **No logs also means no bug reports.** When something crashes, there's nothing to send. To
   debug, build a `userdebug` image and set `persist.log.tag` yourself on a test phone.
 - **One hidden profile.** Android allows one private profile per phone. A Private Space made in

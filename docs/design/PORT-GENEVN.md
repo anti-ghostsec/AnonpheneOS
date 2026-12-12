@@ -2,11 +2,10 @@
 
 **Status (2026-12-12):** the kernel is AnonpheneOS's own and hardened
 ([KERNEL.md](KERNEL.md)) and builds in full: full LTO, CFI, 384 signed modules, merged device
-trees. The Android side configures: product and board config pass, and Soong resolves every
-open-source module. What stops it now is the phone's proprietary files (the first: the radio
-database lists in `vendor/motorola/sm7435-common`), which come from the stock firmware
-(U1TGNS34.42-86-2-38) and get extracted with the device tree's `extract-files.py`. Nothing has
-been flashed.
+trees. The proprietary files extract from genevn's own stock firmware (U1TGNS34.42-86-2-38),
+and every module they need now resolves, with the libraries LineageOS ships as prebuilts built
+from source instead. A full `m nothing` hasn't finished yet: Soong's analysis of the whole
+product needs about 19 GB of RAM. Nothing has been flashed.
 
 ## How the build is wired
 
@@ -30,13 +29,38 @@ been flashed.
   visible from the root namespace (Wi-Fi's driver library), `export_cflags`; plus the `mkdir`
   module type in `vendor/anonphene/build/soong`.
 
-Proprietary files: `scripts/build-host-tools.sh` builds what extraction needs (lz4,
-fsck.erofs, protoc) from the tree's source. genevn's stock firmware (U1TGNS34.42-86-2-38,
-Android 14) unpacks fully, but LineageOS's shared sm7435 list is pinned to avatrn's Android 16
-firmware (W1UANS36H.29-25-2-6): 8 of its files aren't in genevn's firmware, and its IMS patch
-targets avatrn's IMS app. So extraction needs that firmware too, or lists adapted to genevn's own.
+- `devices/genevn/patches/<path>/*.patch`: changes to the pinned repos, applied by
+  `scripts/build.sh` after sync (skipped when already applied).
 
-Not done yet: finishing extraction, then the full build, and finding what
+Proprietary files: `scripts/build-host-tools.sh` builds what extraction needs (lz4,
+fsck.erofs, protoc) from the tree's source. LineageOS's shared sm7435 list is pinned to
+avatrn's Android 16 firmware; the patch in `patches/device/motorola/sm7435-common` adapts it to
+genevn's own Android 14 firmware, so nothing comes from another phone's firmware:
+
+- genevn's 44 emergency-number files for the radio database instead of avatrn's single one,
+  and the files genevn's firmware doesn't have are left out.
+- IMS: LineageOS's four `ims-patches/` stay as they are (credited in their headers); genevn's
+  IMS app is older, so ours go in `ims-patches-genevn/`, redone for that version.
+- Blobs that link `libgui_vendor` are pointed at the system `libgui` (also for
+  `libmot_chi_desktop_helper.so` in the genevn tree).
+
+Left out on purpose, for privacy:
+
+- **QCC**, Qualcomm's upload and diagnostics agent (upload requests, stats dropbox, crash
+  microdumps), with its HAL and protobuf library.
+- **XTRA**: `xtra-daemon` downloads GPS assistance data from Qualcomm's servers; it's not
+  shipped, `izat.conf` disables it, and `gps.conf` no longer takes time from Qualcomm's NTP
+  server. GPS works without it; a cold first fix takes longer.
+- **Wi-Fi Display (Miracast)**: its system and vendor parts, HALs and the framework settings.
+- QSPA, and the framework manifest that declared the removed services.
+
+Built from source where LineageOS uses prebuilts (in `vendor/anonphene/compat/` or pinned in
+the local manifest): tinyxml2 9.0.0 as `libtinyxml2-v34` and protobuf 3.9.1 (both from AOSP),
+json-c, the ANT+ HIDL interfaces, and three shims from LineageOS's compat sources
+(`libbase_shim`, `libhidlbase_shim`, `libgui_buffer_shim_vendor`). protobuf 3.9.1 is old and is
+only there because the stock blobs link it; it goes when they no longer need it.
+
+Not done yet: compiling the compat libraries, the full build, and finding what
 GrapheneOS's stricter build and SELinux policy reject. The board layer drops the device tree's `printk.devkmsg=on` and 1 MB
 kernel log buffer.
 
@@ -131,6 +155,9 @@ sizes. Proprietary files: `vendor/motorola/genevn` and `vendor/motorola/sm7435-c
 - **The kernel is 5.10**, as Qualcomm's drivers for this chip are: our hardening goes on top, but
   features that only exist in newer kernels can't all be backported.
 - **Hardware attestation (Auditor)** can't vouch for the OS.
+- **Old libraries for the blobs.** Stock vendor blobs link protobuf 3.9.1 (2019), so it's built
+  from source for them alone; bugs in it reach only those blobs, but it gets no upstream fixes.
+- **Slower first GPS fix** without XTRA's downloaded assistance data.
 
 ## Licensing
 
