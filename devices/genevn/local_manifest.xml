@@ -1,20 +1,90 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Moto G Stylus 5G (2023), genevn: the sources AnonpheneOS's port starts from, each pinned to
-     an exact commit. LineageOS's trees, until each is forked into anti-ghostsec and owned there
-     (docs/design/PORT-GENEVN.md). Copied to .repo/local_manifests/ by the build. -->
+<!-- Moto G Stylus 5G (2023), genevn: the sources AnonpheneOS's port uses, each pinned to an exact
+     commit. The kernel is AnonpheneOS's own (anti-ghostsec); the rest are LineageOS's device and
+     Qualcomm trees until each is forked and owned there (docs/design/PORT-GENEVN.md).
+     Copied to .repo/local_manifests/ by the build. -->
 <manifest>
   <remote name="lineage" fetch="https://github.com/LineageOS/" />
+  <remote name="anonphene" fetch="https://github.com/anti-ghostsec/" />
 
   <project name="android_device_motorola_genevn" path="device/motorola/genevn" remote="lineage"
            revision="5ebcacf4ab2f68325568dedcc221bc6f72e56f88" clone-depth="1" />
   <project name="android_device_motorola_sm7435-common" path="device/motorola/sm7435-common" remote="lineage"
            revision="922a22ac24cf14d6017a92e5d3d3ac31a8da0f5b" clone-depth="1" />
-  <project name="android_kernel_motorola_sm7435" path="kernel/motorola/sm7435" remote="lineage"
-           revision="3b83e5ac03f35f4c660c91213ef7552b5d7cf0b7" clone-depth="1" />
+  <!-- AnonpheneOS's hardened kernel: Motorola's 5.10 with GrapheneOS's and linux-hardened's
+       hardening (docs/design/KERNEL.md). -->
+  <project name="AnonpheneOS-kernel-sm7435" path="kernel/motorola/sm7435" remote="anonphene"
+           revision="24f04a31d496ff5f8bcd49884ffc5975f8721680" clone-depth="1" />
   <project name="android_kernel_motorola_sm7435-modules" path="kernel/motorola/sm7435-modules" remote="lineage"
            revision="0faaa018358f7ea629a3856b9683cff0d39be437" clone-depth="1" />
   <project name="android_kernel_motorola_sm7435-devicetrees" path="kernel/motorola/sm7435-devicetrees" remote="lineage"
            revision="25e682b0cf00654dfe181c7ba6c8ca3721bea4d5" clone-depth="1" />
   <project name="android_hardware_motorola" path="hardware/motorola" remote="lineage"
            revision="4fcb1704f4c7fbec704a16386c6f4dfc7c1583fa" clone-depth="1" />
+
+  <!-- Qualcomm hardware support for sm8450-family chips (genevn's is "parrot"), and the
+       LineageOS HALs and policy the device trees use. -->
+  <project name="android_hardware_qcom-caf_common" path="hardware/qcom-caf/common" remote="lineage"
+           revision="9ef87ff96333c013cd9376e43477685397e926f6" clone-depth="1" >
+    <linkfile src="os_pickup_sepolicy_vndr.mk" dest="device/qcom/sepolicy_vndr/SEPolicy.mk" />
+    <linkfile src="os_pickup_qssi.bp" dest="hardware/qcom-caf/sm8450/Android.bp" />
+  </project>
+  <project name="android_vendor_qcom_opensource_agm" path="hardware/qcom-caf/sm8450/audio/agm" remote="lineage"
+           revision="35c3491ff5566de4f60a64ad47e74fb39cd192e0" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_audioreach-graphservices" path="hardware/qcom-caf/sm8450/audio/graphservices" remote="lineage"
+           revision="75d5e460413cad62a53f4621f9d9bd04ab664afd" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_arpal-lx" path="hardware/qcom-caf/sm8450/audio/pal" remote="lineage"
+           revision="2b80768e69510139ecd3cbb69b61c7414e3cc0ff" clone-depth="1" />
+  <project name="android_hardware_qcom_audio-ar" path="hardware/qcom-caf/sm8450/audio/primary-hal" remote="lineage"
+           revision="25c64ed45218ef124659047b441167051cb0cf5c" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_data-ipa-cfg-mgr" path="hardware/qcom-caf/sm8450/data-ipa-cfg-mgr" remote="lineage"
+           revision="a17b3e29dcbef0ebf49cbd8e9e5f5eda1e2bc72c" clone-depth="1" />
+  <project name="android_hardware_qcom_display" path="hardware/qcom-caf/sm8450/display" remote="lineage"
+           revision="7739fa5002a4d8abc6a56f127a997e557a71b17e" clone-depth="1" />
+  <project name="android_hardware_qcom_bootctrl" path="hardware/qcom-caf/bootctrl" remote="lineage"
+           revision="25092672e644459db328b43fd1c7c57cbff65c91" clone-depth="1" />
+  <project name="android_hardware_qcom_thermal" path="hardware/qcom-caf/thermal" remote="lineage"
+           revision="c7ae03ca23d9e62b6f47ef1c3bb62a88a0eb5b15" clone-depth="1" />
+  <project name="android_hardware_qcom_wlan" path="hardware/qcom-caf/wlan" remote="lineage"
+           revision="fdffc7b6c9bf385f529182f61be3fa46c5304731" clone-depth="1" />
+  <project name="android_device_qcom_sepolicy_vndr" path="device/qcom/sepolicy_vndr/sm8450" remote="lineage"
+           revision="5bf4b52b1c28db151f9550eaf17eb9876c5ba063" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_audio-commonsys-intf" path="vendor/qcom/opensource/commonsys-intf/audio" remote="lineage"
+           revision="50598b206c44cf5366dc6b00cb7173c616f233ec" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_display-commonsys-intf" path="vendor/qcom/opensource/commonsys-intf/display" remote="lineage"
+           revision="d5c4ba6c949d63981f898f76dc17eb9390a036f9" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_audio" path="vendor/qcom/opensource/commonsys/audio" remote="lineage"
+           revision="d73c0cdc4877aea38e4f159fde9991022c8740d9" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_display-commonsys" path="vendor/qcom/opensource/commonsys/display" remote="lineage"
+           revision="ced0605297b1320ea3877388132f5857fcf3a069" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_fm-commonsys" path="vendor/qcom/opensource/commonsys/fm" remote="lineage"
+           revision="7598b7107a4468d720a0c1892377dbf98ddad0cf" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_dataservices" path="vendor/qcom/opensource/dataservices" remote="lineage"
+           revision="86a07cbb22386860173943ab55720461981f47b2" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_healthd-ext" path="vendor/qcom/opensource/healthd-ext" remote="lineage"
+           revision="ce14ba6b64268846c0aea9d50ecd2db2d70ec843" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_interfaces" path="vendor/qcom/opensource/interfaces" remote="lineage"
+           revision="9deaa7bfcd39af9cc2300ea11a5307bd6e375d0e" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_usb" path="vendor/qcom/opensource/usb" remote="lineage"
+           revision="12c947d8b27d1f4d0f93a05727917e280994d93d" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_vibrator" path="vendor/qcom/opensource/vibrator" remote="lineage"
+           revision="d07eecb0ca03839ad5ef12a92f8c5dbffd370b8c" clone-depth="1" />
+  <project name="android_vendor_codeaurora_telephony" path="vendor/codeaurora/telephony" remote="lineage"
+           revision="d7cc05840b4ff02790742a8e71196479a2bdf671" clone-depth="1" />
+  <project name="android_hardware_lineage_interfaces" path="hardware/lineage/interfaces" remote="lineage"
+           revision="17defbdde35213d2fe2cb64815b128b0b690b10f" clone-depth="1" />
+  <project name="android_device_lineage_sepolicy" path="device/lineage/sepolicy" remote="lineage"
+           revision="d6071a6cf321eb14fbab96b9c2910ea5eccb5baa" clone-depth="1" />
+  <project name="android_vendor_qcom_opensource_display" path="vendor/qcom/opensource/display" remote="lineage"
+           revision="74a5c56b6229dbe518b43cf781e4c52e1a5ecb71" clone-depth="1" />
+
+  <!-- The device tree's extract-files.py, which takes the proprietary files from the stock
+       firmware (pure Python). -->
+  <project name="android_tools_extract-utils" path="tools/extract-utils" remote="lineage"
+           revision="cb1891793d55bc15f1b5b0ee9a2490c819f60d0f" clone-depth="1" />
+
+  <!-- Pixel's power HAL library (libperfmgr), which LineageOS's power HAL is built on: AOSP's,
+       at the tree's own AOSP tag. -->
+  <project name="platform/hardware/google/pixel" path="hardware/google/pixel" remote="aosp"
+           revision="refs/tags/android-17.0.0_r1" clone-depth="1" />
 </manifest>

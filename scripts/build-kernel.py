@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds a phone's AnonpheneOS kernel: kernel, device trees and every driver module.
 
-    scripts/build-kernel.py <source dir> <device dir>     e.g. ~/anonphene-src device/motorola/genevn
+    scripts/build-kernel.py <source dir> <device dir> [--install]
+        e.g. ~/anonphene-src device/motorola/genevn --install
 
 Works for any phone whose device tree uses LineageOS's kernel variables (TARGET_KERNEL_SOURCE,
 TARGET_KERNEL_CONFIG, TARGET_KERNEL_EXT_MODULE_ROOT, TARGET_KERNEL_EXT_MODULES), so adding a phone
@@ -14,7 +15,24 @@ Qualcomm and phone-maker drivers) is signed with a key made for this build alone
 the end: the kernel only loads modules signed by it, so only the modules built here can ever load,
 and there's no signing key to keep or leak.
 
-Output: out/kernel-<codename>/dist/ (Image, dtbs, modules/<release>/...).
+Output: out/kernel-<codename>/dist/:
+    Image                the kernel
+    dtbs/                every device tree as the kernel built it
+    modules/             modules_install's tree
+    vendor_modules/      every module, flat, for BOARD_VENDOR_KERNEL_MODULES (names are unique)
+    dtb/, dtbo.img       for Qualcomm boards (BOARD_USES_QCOM_MERGE_DTBS_SCRIPT): the merged
+                         device trees for vendor_boot (BOARD_PREBUILT_DTBIMAGE_DIR) and the dtbo
+                         image (BOARD_PREBUILT_DTBOIMAGE), made as LineageOS makes them
+
+    headers/usr/include  the kernel's user-space headers (headers_install)
+
+--install then puts it where the Android build reads it, vendor/anonphene-kernel/ in the source
+dir (replaced each time: it holds one phone's kernel), with an Android.bp for the headers
+(generated_kernel_headers, the name the phone trees use) and kernel.mk, which the AnonpheneOS
+board layer includes to set the boot, vendor_boot and vendor_dlkm contents.
+
+Merging needs fdtoverlaymerge, which only Qualcomm's dtc fork has: it's built from LineageOS's
+copy at a pinned commit, in out/kernel-tools/, outside the source tree.
 Runs make with -j$JOBS (default 3); run it through the build launcher to keep its limits.
 """
 
@@ -27,7 +45,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 VARS = ("TARGET_KERNEL_SOURCE", "TARGET_KERNEL_CONFIG", "TARGET_KERNEL_EXT_MODULE_ROOT",
-        "TARGET_KERNEL_EXT_MODULES", "TARGET_KERNEL_CLANG_VERSION", "BOARD_KERNEL_IMAGE_NAME")
+        "TARGET_KERNEL_EXT_MODULES", "TARGET_KERNEL_CLANG_VERSION", "BOARD_KERNEL_IMAGE_NAME",
+        "BOARD_USES_QCOM_MERGE_DTBS_SCRIPT", "TARGET_MERGE_DTBS_WILDCARD",
+        "TARGET_MERGE_DTBOS_WILDCARD", "TARGET_NEEDS_DTBOIMAGE", "BOARD_KERNEL_PAGESIZE")
+DTC_REPO = "https://github.com/LineageOS/android_external_dtc"
+DTC_COMMIT = "c1197f56b8f468effbbf5e79feae353c4280e2ea"
 
 
 def board_vars(tree, device):
@@ -68,7 +90,110 @@ def run(cmd, cwd, env):
     subprocess.run([str(c) for c in cmd], cwd=cwd, env=env, check=True)
 
 
+def dtc_tools(tree, env):
+    """fdtget, fdtput, fdtoverlay and fdtoverlaymerge, built from the pinned dtc fork."""
+    src = tree / "out" / "kernel-tools" / "dtc"
+    tools = ("fdtget", "fdtput", "fdtoverlay", "fdtoverlaymerge")
+    if not src.is_dir():
+        src.mkdir(parents=True)
+        run(["git", "init", "-q"], src, env)
+        run(["git", "fetch", "-q", "--depth", "1", DTC_REPO, DTC_COMMIT], src, env)
+        run(["git", "checkout", "-q", "FETCH_HEAD"], src, env)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=src, capture_output=True, text=True).stdout.strip()
+    if head != DTC_COMMIT:
+        raise SystemExit(f"build-kernel: {src} is at {head}, not {DTC_COMMIT}; delete it to fetch again")
+    if not all((src / t).is_file() for t in tools):
+        host = dict(env, PATH=os.environ["PATH"])     # the host's own gcc, not the kernel's clang
+        run(["make", f"-j{env.get('JOBS', '3')}", "NO_PYTHON=1", "NO_YAML=1", "NO_VALGRIND=1",
+             *tools], src, host)
+    return src
+
+
+def merge_qcom_dtbs(tree, v, obj, dist, env):
+    """dist/dtb/*.dtb and dist/dtbo.img, as LineageOS's kernel.mk makes them for Qualcomm boards."""
+    work = obj.parent / "dtb-merge"
+    if work.exists():
+        shutil.rmtree(work)
+    techpack, base, merged = work / "vendor", work / "base", work / "out"
+    shutil.copytree(obj / "arch/arm64/boot/dts/vendor", techpack, symlinks=False)
+    base.mkdir()
+    merged.mkdir()
+    for f in list(techpack.glob("*/*.dtb")) + list(techpack.glob("*/*.dtbo")):
+        shutil.move(str(f), base / f.name)
+    tools = dtc_tools(tree, env)
+    menv = dict(env, PATH=os.pathsep.join([str(tools), str(tree / "prebuilts/misc/linux-x86/libufdt"),
+                                          env["PATH"]]))
+    run([sys.executable, HERE / "scripts/third_party/merge_dtbs.py", "--base", base,
+         "--techpack", techpack, "--out", merged], work, menv)
+
+    dtb_glob = v.get("TARGET_MERGE_DTBS_WILDCARD", ["*"])[0] + ".dtb"
+    dtbs = sorted(merged.glob(dtb_glob))
+    if not dtbs:
+        raise SystemExit(f"build-kernel: no merged device tree matches {dtb_glob}")
+    (dist / "dtb").mkdir()
+    with open(dist / "dtb" / "dtb.dtb", "wb") as out:     # one file: the build concatenates *.dtb
+        for d in dtbs:
+            out.write(d.read_bytes())
+
+    if v.get("TARGET_NEEDS_DTBOIMAGE", ["false"])[0] == "true":
+        dtbo_glob = v.get("TARGET_MERGE_DTBOS_WILDCARD", ["*"])[0] + ".dtbo"
+        dtbos = sorted(merged.glob(dtbo_glob))
+        if not dtbos:
+            raise SystemExit(f"build-kernel: no merged overlay matches {dtbo_glob}")
+        page = v.get("BOARD_KERNEL_PAGESIZE", ["4096"])[0]
+        run([sys.executable, tree / "system/libufdt/utils/src/mkdtboimg.py", "create",
+             dist / "dtbo.img", f"--page_size={page}", *dtbos], work, menv)
+    print(f"build-kernel: merged {len(dtbs)} device trees into dtb/dtb.dtb"
+          + (" and made dtbo.img" if (dist / "dtbo.img").exists() else ""))
+
+
+def flat_modules(dist):
+    """dist/vendor_modules/: every module once, by name, as the Android build wants them."""
+    flat = dist / "vendor_modules"
+    flat.mkdir()
+    seen = {}
+    for k in sorted((dist / "modules").rglob("*.ko")):
+        if k.name in seen:
+            raise SystemExit(f"build-kernel: two modules named {k.name}:\n  {seen[k.name]}\n  {k}")
+        seen[k.name] = k
+        shutil.copy2(k, flat / k.name)
+
+
+INSTALL_BP = """// Made by AnonpheneOS scripts/build-kernel.py --install for {codename}; replaced each build.
+cc_library_headers {{
+    name: "generated_kernel_headers",
+    export_include_dirs: ["headers/usr/include"],
+    vendor_available: true,
+    recovery_available: true,
+}}
+"""
+
+INSTALL_MK = """# Made by AnonpheneOS scripts/build-kernel.py --install for {codename}; replaced each build.
+ANONPHENE_KERNEL_DEVICE := {codename}
+ANONPHENE_KERNEL_DIR := vendor/anonphene-kernel
+ANONPHENE_KERNEL_IMAGE := $(ANONPHENE_KERNEL_DIR)/{image}
+ANONPHENE_KERNEL_VERSION := {version}
+BOARD_VENDOR_KERNEL_MODULES := $(wildcard $(ANONPHENE_KERNEL_DIR)/vendor_modules/*.ko)
+"""
+
+
+def install(tree, codename, image, dist):
+    dst = tree / "vendor" / "anonphene-kernel"
+    if dst.exists():
+        if not (dst / "kernel.mk").is_file():
+            raise SystemExit(f"build-kernel: {dst} exists and isn't ours; move it away first")
+        shutil.rmtree(dst)
+    shutil.copytree(dist, dst, ignore=shutil.ignore_patterns("modules", "dtbs"))
+    (dst / "Android.bp").write_text(INSTALL_BP.format(codename=codename))
+    release = next((dist / "modules" / "lib" / "modules").iterdir()).name     # e.g. 5.10.272-...
+    version = ".".join(release.split(".")[:2])
+    (dst / "kernel.mk").write_text(INSTALL_MK.format(codename=codename, image=image, version=version))
+    print(f"build-kernel: installed {codename}'s kernel in {dst}")
+
+
 def main(argv):
+    do_install = "--install" in argv
+    argv = [a for a in argv if a != "--install"]
     if len(argv) != 3:
         print(__doc__, file=sys.stderr)
         return 2
@@ -130,6 +255,7 @@ def main(argv):
         (dist / "modules").mkdir(parents=True)
         install = [f"INSTALL_MOD_PATH={dist / 'modules'}", "INSTALL_MOD_STRIP=1"]
         run(kmake + install + ["modules_install"], src, env)
+        run(kmake + [f"INSTALL_HDR_PATH={dist / 'headers' / 'usr'}", "headers_install"], src, env)
 
         root = v.get("TARGET_KERNEL_EXT_MODULE_ROOT", [None])[0]
         for entry in v.get("TARGET_KERNEL_EXT_MODULES", []):
@@ -153,6 +279,10 @@ def main(argv):
             dst = dist / "dtbs" / d.relative_to(dtbs)
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(d, dst)
+    flat_modules(dist)
+    if v.get("BOARD_USES_QCOM_MERGE_DTBS_SCRIPT", ["false"])[0] == "true":
+        merge_qcom_dtbs(tree, v, obj, dist, env)
+
     unsigned = [str(k) for k in (dist / "modules").rglob("*.ko")
                 if b"~Module signature appended~\n" not in k.read_bytes()[-64:]]
     count = len(list((dist / "modules").rglob("*.ko")))
@@ -161,6 +291,8 @@ def main(argv):
               file=sys.stderr)
         return 1
     print(f"build-kernel: {codename}: {image}, {count} signed modules in {dist}")
+    if do_install:
+        install(tree, codename, image, dist)
     return 0
 
 

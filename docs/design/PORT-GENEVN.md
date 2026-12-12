@@ -1,6 +1,32 @@
 # Port plan: Moto G Stylus 5G (2023), genevn
 
-A plan only: nothing here is built or tested yet. Goal: AnonpheneOS on phones LineageOS supports,
+**Status (2026-12-12):** the kernel is AnonpheneOS's own and hardened
+([KERNEL.md](KERNEL.md)); the build is wired up (below) but hasn't run yet, and nothing has been
+flashed.
+
+## How the build is wired
+
+- `devices/genevn/local_manifest.xml`: every repo, pinned: LineageOS's device trees, our kernel
+  fork, the Qualcomm sm8450-family repos (audio, display, data, Wi-Fi, boot control, thermal,
+  USB, vibrator, sepolicy), LineageOS's HAL interfaces and policy, `tools/extract-utils`.
+- `vendor/anonphene/products/anonphene_genevn.mk`: the product. LineageOS's device tree, the
+  handheld product (so all of AnonpheneOS comes in), minus LineageOS's own apps and overlays.
+- `vendor/anonphene/board/board.mk` (hooked in after `BoardConfig.mk`): stands in for the parts
+  of `vendor/lineage` the trees use: our kernel instead of LineageOS's kernel build, the vendor
+  ramdisk's boot modules, Qualcomm's `BoardConfigQcom.mk` and the path map.
+- `scripts/build-kernel.py --install`: the kernel, every module signed with a throwaway key,
+  the merged device trees and dtbo image (Qualcomm's `merge_dtbs.py`, as LineageOS runs it) and
+  the kernel headers, into `vendor/anonphene-kernel/`.
+- `scripts/build.sh genevn <tag>`: all of the above, after the proprietary files are extracted
+  from the stock firmware.
+
+Not done yet: running it (`m nothing`, then the full build), finding what GrapheneOS's stricter
+build and policy reject, and the kernel command line's logging (`printk.devkmsg=on` and a 1 MB
+log buffer from the device tree; to be cut down).
+
+---
+
+The original plan follows. Goal: AnonpheneOS on phones LineageOS supports,
 starting with genevn (XT2315-1/-4/-5, Snapdragon 6 Gen 1 / SM6450 "parrot"), using LineageOS's
 device support instead of the generic GSI.
 
