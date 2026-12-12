@@ -105,6 +105,7 @@ def dtc_tools(tree, env):
     if not all((src / t).is_file() for t in tools):
         host = dict(env, PATH=os.environ["PATH"])     # the host's own gcc, not the kernel's clang
         run(["make", f"-j{env.get('JOBS', '3')}", "NO_PYTHON=1", "NO_YAML=1", "NO_VALGRIND=1",
+             "EXTRA_CFLAGS=-Wno-error",   # Qualcomm's additions warn on newer compilers
              *tools], src, host)
     return src
 
