@@ -84,6 +84,21 @@ if [[ -f "$here/devices/$target/skip-dirs" ]]; then
     done < "$here/devices/$target/skip-dirs"
 fi
 
+# A phone's own changes to the repos it syncs: devices/<codename>/patches/<path>/*.patch, applied
+# in name order to <path>. A patch that's already in is skipped, so this can run again.
+if [[ -d "$here/devices/$target/patches" ]]; then
+    while read -r patch; do
+        rel=${patch#"$here/devices/$target/patches/"}
+        proj=${rel%/*}
+        if git -C "$proj" apply --reverse --check "$patch" 2>/dev/null; then
+            echo "build.sh: $rel is already applied"
+        else
+            git -C "$proj" apply --index "$patch"
+            echo "build.sh: applied $rel"
+        fi
+    done < <(find "$here/devices/$target/patches" -name '*.patch' | sort)
+fi
+
 # The built-in apps (Wisp, Files, Inkwell, PawKey, Enclave): pinned releases, each checked
 # against its SHA-256 and signing certificate before it's used.
 APKSIGNER_JAR="$src/prebuilts/sdk/tools/linux/lib/apksigner.jar" \

@@ -1,0 +1,750 @@
+Use genevn's own stock firmware (U1TGNS34.42-86-2-38, Android 14) for the shared files.
+
+LineageOS pins the shared sm7435 list to avatrn's Android 16 firmware. Against genevn's own:
+- Wi-Fi Display (Miracast) is left out: its system side was pinned to another phone's files,
+  and it's an optional network service. Its vendor services, HAL entries and the
+  config_enableWifiDisplay overlay go with it; libmmosal_vendor stays.
+- QSPA and four Android 16-only interface libraries (diaghal-V1, fm-V1, ImsRtpService-V2,
+  qccsyshal_aidl-V1) aren't in genevn's firmware; their older versions in the list are.
+- QtiTelephony is in system_ext/app on genevn.
+- Vendor side: genevn's own emergency-number database updates (numbered ecc/*.sql, where
+  avatrn has one Motorola-generated file); its own set of video firmware (venus) variants;
+  libsw2dlut_dsp_skel and libesepmconfig aren't in its firmware.
+- The four IMS app patches are ported to genevn's ims.apk (same changes; the fourth covers all
+  six registerReceiver calls in this version).
+
+diff --git a/extract-files.py b/extract-files.py
+index 57c951f..8e89fe4 100755
+--- a/extract-files.py
++++ b/extract-files.py
+@@ -50,12 +50,8 @@ lib_fixups: lib_fixups_user_type = {
+ }
+ 
+ blob_fixups: blob_fixups_user_type = {
+-    'system/framework/WfdCommon.jar': blob_fixup()
+-        .apktool_patch('blob-patches/WfdCommon.patch'),
+     'system_ext/etc/permissions/moto-telephony.xml': blob_fixup()
+         .regex_replace('/system/', '/system_ext/'),
+-    'system_ext/lib64/libwfdservice.so': blob_fixup()
+-        .replace_needed('android.media.audio.common.types-V4-cpp.so', 'android.media.audio.common.types-V5-cpp.so'),
+     'system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so': blob_fixup()
+         .replace_needed('libprotobuf-cpp-full.so', 'libprotobuf-cpp-full-21.7.so'),
+     'system_ext/priv-app/ims/ims.apk': blob_fixup()
+diff --git a/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch b/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
+index 68fe6ff..0ec35d2 100644
+--- a/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
++++ b/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
+@@ -1,37 +1,39 @@
+-From 874d4beb5ff028c1ad33f4835d76c218bec12d66 Mon Sep 17 00:00:00 2001
+-From: Erfan Abdi <erfangplus@gmail.com>
+-Date: Sun, 26 Jan 2020 20:23:44 +0330
++From bddbb13f2bcdd17479e78ca195d3461c8f31aca7 Mon Sep 17 00:00:00 2001
++From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
++Date: Sat, 12 Dec 2026 14:34:48 -0500
+ Subject: [PATCH 1/4] ImsConfigImpl: Return 0 in getWfcMDN in any case
+ 
+ ---
+- smali/org/codeaurora/ims/ImsConfigImpl.smali | 12 ------------
+- 1 file changed, 12 deletions(-)
++ smali/org/codeaurora/ims/ImsConfigImpl.smali | 14 --------------
++ 1 file changed, 14 deletions(-)
+ 
+ diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
+-index eca7e56..3a02838 100644
++index fbf97b4..c5025bb 100644
+ --- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
+ +++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
+-@@ -1361,20 +1361,8 @@
+-     .locals 2
++@@ -1380,22 +1380,8 @@
++     .param p1, "subid"    # I
+  
+-     .line 850
++     .line 820
+ -    const-string v0, "wfc_ims_mdn"
+ -
+ -    iget-object v1, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mContext:Landroid/content/Context;
+ -
+ -    invoke-virtual {p0, p1, v0, v1}, Lorg/codeaurora/ims/ImsConfigImpl;->getSubscriptionProperty(ILjava/lang/String;Landroid/content/Context;)Ljava/lang/String;
+ -
+--    move-result-object p0
++-    move-result-object v0
+ -
+--    if-nez p0, :cond_0
++-    .line 822
++-    .local v0, "mdn":Ljava/lang/String;
++-    if-nez v0, :cond_0
+ -
+--    .line 852
+-     const-string p0, "0"
++     const-string v0, "0"
+  
++-    .line 823
+ -    :cond_0
+-     return-object p0
++     return-object v0
+  .end method
+  
+ -- 
+-2.43.0
++2.47.3
+ 
+diff --git a/ims-patches/0002-ims-remove-uses-library-for-moto-ims-ext.patch b/ims-patches/0002-ims-remove-uses-library-for-moto-ims-ext.patch
+new file mode 100644
+index 0000000..004f5ca
+--- /dev/null
++++ b/ims-patches/0002-ims-remove-uses-library-for-moto-ims-ext.patch
+@@ -0,0 +1,24 @@
++From efeee7531fbcfc513c49f1d970ee6711603b6206 Mon Sep 17 00:00:00 2001
++From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
++Date: Sat, 12 Dec 2026 14:34:48 -0500
++Subject: [PATCH 2/4] ims: remove uses-library for moto-ims-ext
++
++---
++ AndroidManifest.xml | 1 -
++ 1 file changed, 1 deletion(-)
++
++diff --git a/AndroidManifest.xml b/AndroidManifest.xml
++index c4aa64e..aa4bd42 100644
++--- a/AndroidManifest.xml
+++++ b/AndroidManifest.xml
++@@ -49,7 +49,6 @@
++         </service>
++         <service android:enabled="true" android:exported="true" android:name=".QtiImsExtService" android:permission="com.qti.permission.BIND_QTI_IMS_SERVICE" android:singleUser="true"/>
++         <uses-library android:name="moto-telephony"/>
++-        <uses-library android:name="moto-ims-ext"/>
++         <uses-library android:name="qti-telephony-hidl-wrapper"/>
++         <uses-library android:name="qti-telephony-utils"/>
++         <uses-library android:name="ims-ext-common"/>
++-- 
++2.47.3
++
+diff --git a/ims-patches/0002-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch b/ims-patches/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
+similarity index 58%
+rename from ims-patches/0002-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
+rename to ims-patches/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
+index 56c1736..538f2d8 100644
+--- a/ims-patches/0002-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
++++ b/ims-patches/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
+@@ -1,29 +1,33 @@
+-From bd99373bfcab465093de2afccbfbb4e7c7a9dac5 Mon Sep 17 00:00:00 2001
+-From: Vachounet <vachounet@live.fr>
+-Date: Wed, 27 Jan 2021 23:28:48 +0100
+-Subject: [PATCH 2/4] ImsConfigImpl: don't call setSubscriptionProperty for 
+- wfc_ims_mdn
++From 6651b1cd23f1ad1f139608f9c58846848dc109e2 Mon Sep 17 00:00:00 2001
++From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
++Date: Sat, 12 Dec 2026 14:35:03 -0500
++Subject: [PATCH 3/4] ImsConfigImpl: don't call setSubscriptionProperty for
++ WIFI_MDN
+ 
+ ---
+- smali/org/codeaurora/ims/ImsConfigImpl.smali | 55 +-------------------
+- 1 file changed, 2 insertions(+), 53 deletions(-)
++ smali/org/codeaurora/ims/ImsConfigImpl.smali | 70 --------------------
++ 1 file changed, 70 deletions(-)
+ 
+ diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
+-index 671d92b..72ae3c6 100644
++index c5025bb..2ac40b0 100644
+ --- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
+ +++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
+-@@ -2702,59 +2702,6 @@
+-     return v1
++@@ -2978,76 +2978,6 @@
+  
++     .line 761
+      :cond_2
+ -    if-ne p1, v2, :cond_3
+ -
+--    .line 792
++-    .line 762
+ -    new-instance v0, Ljava/lang/StringBuilder;
+ -
++-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
++-
+ -    const-string v1, "setProvisionedStringValue WIFI_MDN set db value="
+ -
+--    invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
++-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++-
++-    move-result-object v0
+ -
+ -    invoke-static {p2}, Lcom/qualcomm/ims/utils/Log;->pii(Ljava/lang/Object;)Ljava/lang/String;
+ -
+@@ -31,13 +35,15 @@ index 671d92b..72ae3c6 100644
+ -
+ -    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ -
++-    move-result-object v0
++-
+ -    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+ -
+ -    move-result-object v0
+ -
+ -    invoke-static {p0, v0}, Lcom/qualcomm/ims/utils/Log;->i(Ljava/lang/Object;Ljava/lang/String;)V
+ -
+--    .line 796
++-    .line 766
+ -    :try_start_0
+ -    iget v0, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mSubId:I
+ -
+@@ -47,31 +53,42 @@ index 671d92b..72ae3c6 100644
+ -    :try_end_0
+ -    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+ -
++-    .line 770
+ -    goto :goto_1
+ -
++-    .line 768
+ -    :catch_0
+ -    move-exception v0
+ -
+--    .line 799
++-    .line 769
++-    .local v0, "e":Ljava/lang/Exception;
+ -    new-instance v1, Ljava/lang/StringBuilder;
+ -
++-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
++-
+ -    const-string v2, "setSubscriptionProperty fail, e="
+ -
+--    invoke-direct {v1, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
++-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++-
++-    move-result-object v1
+ -
+ -    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+ -
++-    move-result-object v1
++-
+ -    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+ -
+--    move-result-object v0
++-    move-result-object v1
+ -
+--    invoke-static {p0, v0}, Lcom/qualcomm/ims/utils/Log;->e(Ljava/lang/Object;Ljava/lang/String;)V
++-    invoke-static {p0, v1}, Lcom/qualcomm/ims/utils/Log;->e(Ljava/lang/Object;Ljava/lang/String;)V
+ -
++-    .line 774
++-    .end local v0    # "e":Ljava/lang/Exception;
+ -    :cond_3
+ -    :goto_1
+-     const/4 v5, 0x0
++     const/16 v3, 0x2c
+  
+-     const/4 v6, 0x0
++     const/4 v5, 0x1
+ -- 
+-2.43.0
++2.47.3
+ 
+diff --git a/ims-patches/0003-ims-remove-uses-library-for-moto-ims-ext.patch b/ims-patches/0003-ims-remove-uses-library-for-moto-ims-ext.patch
+deleted file mode 100644
+index 416badd..0000000
+--- a/ims-patches/0003-ims-remove-uses-library-for-moto-ims-ext.patch
++++ /dev/null
+@@ -1,27 +0,0 @@
+-From 00bdab6152307f31fa9a1fd5b82932cb1b0e8fb0 Mon Sep 17 00:00:00 2001
+-From: Andrew Hexen <SyberHexen@gmail.com>
+-Date: Thu, 25 May 2023 11:51:44 -0700
+-Subject: [PATCH 3/4] ims: remove uses-library for moto-ims-ext
+-
+-* This was added in 13 which breaks ims:
+-'java.lang.ClassNotFoundException org/codeaurora/ims/utils/QtiCarrierConfigHelper/ImsService.java'
+-
+-Signed-off-by: Andrew Hexen <SyberHexen@gmail.com>
+----
+- AndroidManifest.xml | 3 +--
+- 1 file changed, 1 insertion(+), 2 deletions(-)
+-
+-diff --git a/AndroidManifest.xml b/AndroidManifest.xml
+-index 780481a..f142838 100644
+---- a/AndroidManifest.xml
+-+++ b/AndroidManifest.xml
+-@@ -57,6 +57,5 @@
+-         <uses-library android:name="qti-telephony-utils"/>
+-         <uses-library android:name="ims-ext-common"/>
+-         <uses-library android:name="moto-telephony"/>
+--        <uses-library android:name="moto-ims-ext"/>
+-     </application>
+- </manifest>
+--- 
+-2.43.0
+-
+diff --git a/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch b/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
+index e1962c7..91acf29 100644
+--- a/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
++++ b/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
+@@ -1,81 +1,126 @@
+-From 579b51255c5f03f1b6c384cb74affd1c260bcf7a Mon Sep 17 00:00:00 2001
+-From: SGCMarkus <markusornik@gmail.com>
+-Date: Wed, 21 Feb 2024 19:18:49 +0100
++From b54ff372847f8336bda34ed922652428354ddd32 Mon Sep 17 00:00:00 2001
++From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
++Date: Sat, 12 Dec 2026 14:35:24 -0500
+ Subject: [PATCH 4/4] ims: globally set RECEIVER_EXPORTED for registerReceiver
+ 
+-E AndroidRuntime: FATAL EXCEPTION: main
+-E AndroidRuntime: Process: org.codeaurora.ims, PID: 3692
+-E AndroidRuntime: java.lang.RuntimeException: Unable to create service org.codeaurora.ims.ImsService: java.lang.SecurityException: org.codeaurora.ims: One of RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED should be specified when a receiver isn't being registered exclusively for system broadcasts
+-
+-Co-authored-by: Cosmin Tanislav <demonsingur@gmail.com>
+ ---
+- smali/com/qualcomm/ims/vt/LowBatteryHandler.smali  | 6 ++++--
+- smali/org/codeaurora/ims/ImsCallModification.smali | 6 ++++--
+- smali/org/codeaurora/ims/ImsSubController.smali    | 6 ++++--
+- 3 files changed, 12 insertions(+), 6 deletions(-)
++ smali/com/qualcomm/ims/vt/LowBatteryHandler.smali  |  6 ++++--
++ smali/org/codeaurora/ims/ImsCallModification.smali |  6 ++++--
++ smali/org/codeaurora/ims/ImsConfigImpl.smali       |  6 ++++--
++ smali/org/codeaurora/ims/ImsServiceSub.smali       |  6 ++++--
++ smali/org/codeaurora/ims/ImsSubController.smali    | 12 ++++++++----
++ 5 files changed, 24 insertions(+), 12 deletions(-)
+ 
+ diff --git a/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali b/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
+-index 1b5620a..4c01e39 100644
++index d69a656..6a7e841 100644
+ --- a/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
+ +++ b/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
+-@@ -96,7 +96,7 @@
++@@ -101,7 +101,7 @@
+  .end method
+  
+  .method private constructor <init>(Ljava/util/List;Landroid/content/Context;)V
+--    .locals 1
+-+    .locals 2
++-    .locals 3
+++    .locals 4
++     .param p2, "context"    # Landroid/content/Context;
+      .annotation system Ldalvik/annotation/Signature;
+          value = {
+-             "(",
+-@@ -143,7 +143,9 @@
++@@ -150,7 +150,9 @@
+  
+-     invoke-direct {p0, p1}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
++     invoke-direct {v1, v2}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
+  
+--    invoke-virtual {p2, v0, p0}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+-+    const/4 v1, 0x2
++-    invoke-virtual {p2, v0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+++    const/4 v3, 0x2
+ +
+-+    invoke-virtual {p2, v0, p0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+++    invoke-virtual {p2, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+  
++     .line 49
+      return-void
+- .end method
+ diff --git a/smali/org/codeaurora/ims/ImsCallModification.smali b/smali/org/codeaurora/ims/ImsCallModification.smali
+-index 128f82c..efee0fe 100644
++index ac82ffe..72a8dc3 100644
+ --- a/smali/org/codeaurora/ims/ImsCallModification.smali
+ +++ b/smali/org/codeaurora/ims/ImsCallModification.smali
+-@@ -175,7 +175,7 @@
++@@ -179,7 +179,7 @@
+  .end method
+  
+  .method public constructor <init>(Lorg/codeaurora/ims/ImsCallSessionImpl;Landroid/content/Context;Lorg/codeaurora/ims/ImsSenderRxr;Landroid/os/Looper;)V
+ -    .locals 3
+ +    .locals 4
+- 
+-     .line 129
+-     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+-@@ -285,7 +285,9 @@
++     .param p1, "imsCallSessionImpl"    # Lorg/codeaurora/ims/ImsCallSessionImpl;
++     .param p2, "context"    # Landroid/content/Context;
++     .param p3, "senderRxr"    # Lorg/codeaurora/ims/ImsSenderRxr;
++@@ -300,7 +300,9 @@
+      .line 140
+-     iget-object p2, p0, Lorg/codeaurora/ims/ImsCallModification;->mContext:Landroid/content/Context;
++     iget-object v2, p0, Lorg/codeaurora/ims/ImsCallModification;->mContext:Landroid/content/Context;
+  
+--    invoke-virtual {p2, v0, p1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+-+    const/4 v1, 0x2
++-    invoke-virtual {v2, v0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+++    const/4 v3, 0x2
+ +
+-+    invoke-virtual {p2, v0, p1, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+++    invoke-virtual {v2, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+  
+      .line 141
+-     const-string p1, "Registering car mode receiver"
++     const-string v0, "Registering car mode receiver"
++diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
++index 2ac40b0..13a0d9a 100644
++--- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
+++++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
++@@ -404,7 +404,7 @@
++ .end method
++ 
++ .method public constructor <init>(Lorg/codeaurora/ims/ImsServiceSub;Lorg/codeaurora/ims/ImsSenderRxr;Landroid/content/Context;)V
++-    .locals 4
+++    .locals 5
++     .param p1, "serviceSub"    # Lorg/codeaurora/ims/ImsServiceSub;
++     .param p2, "senderRxr"    # Lorg/codeaurora/ims/ImsSenderRxr;
++     .param p3, "context"    # Landroid/content/Context;
++@@ -642,7 +642,9 @@
++ 
++     iget-object v2, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mBroadcastReceiver:Landroid/content/BroadcastReceiver;
++ 
++-    invoke-virtual {v1, v2, v0}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+++    const/4 v4, 0x2
+++
+++    invoke-virtual {v1, v2, v0, v4}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
++ 
++     .line 245
++     new-instance v1, Landroid/os/HandlerThread;
++diff --git a/smali/org/codeaurora/ims/ImsServiceSub.smali b/smali/org/codeaurora/ims/ImsServiceSub.smali
++index 70a3939..96c754f 100644
++--- a/smali/org/codeaurora/ims/ImsServiceSub.smali
+++++ b/smali/org/codeaurora/ims/ImsServiceSub.smali
++@@ -622,7 +622,7 @@
++ .end method
++ 
++ .method public constructor <init>(Landroid/content/Context;ILorg/codeaurora/ims/ImsSenderRxr;Lorg/codeaurora/ims/ImsSubController;)V
++-    .locals 5
+++    .locals 6
++     .param p1, "context"    # Landroid/content/Context;
++     .param p2, "phoneId"    # I
++     .param p3, "senderRxr"    # Lorg/codeaurora/ims/ImsSenderRxr;
++@@ -1074,7 +1074,9 @@
++ 
++     iget-object v3, p0, Lorg/codeaurora/ims/ImsServiceSub;->mImsServiceStateReceiver:Lorg/codeaurora/ims/ImsServiceStateReceiver;
++ 
++-    invoke-virtual {v2, v3, v0}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+++    const/4 v5, 0x2
+++
+++    invoke-virtual {v2, v3, v0, v5}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
++ 
++     .line 312
++     iget-object v2, p0, Lorg/codeaurora/ims/ImsServiceSub;->mImsServiceStateReceiver:Lorg/codeaurora/ims/ImsServiceStateReceiver;
+ diff --git a/smali/org/codeaurora/ims/ImsSubController.smali b/smali/org/codeaurora/ims/ImsSubController.smali
+-index f237166..974f67f 100644
++index 3f21add..1cbc3a2 100644
+ --- a/smali/org/codeaurora/ims/ImsSubController.smali
+ +++ b/smali/org/codeaurora/ims/ImsSubController.smali
+-@@ -304,7 +304,7 @@
++@@ -301,7 +301,7 @@
+  .end method
+  
+  .method public constructor <init>(Landroid/content/Context;Ljava/util/List;Ljava/util/List;Landroid/os/Looper;)V
+ -    .locals 3
+-+    .locals 5
+++    .locals 4
++     .param p1, "context"    # Landroid/content/Context;
++     .param p4, "looper"    # Landroid/os/Looper;
+      .annotation system Ldalvik/annotation/Signature;
+-         value = {
+-             "(",
+-@@ -409,7 +409,9 @@
++@@ -416,7 +416,9 @@
+  
+      invoke-direct {v1, v2}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
+  
+@@ -84,7 +129,28 @@ index f237166..974f67f 100644
+ +
+ +    invoke-virtual {p1, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+  
+-     .line 210
++     .line 217
+      iput-object p2, p0, Lorg/codeaurora/ims/ImsSubController;->mSenderRxrs:Ljava/util/List;
++@@ -1035,7 +1037,7 @@
++ .end method
++ 
++ .method private handleRafInfo()V
++-    .locals 10
+++    .locals 11
++ 
++     .line 705
++     iget v0, p0, Lorg/codeaurora/ims/ImsSubController;->mNumMultiModeStacks:I
++@@ -1267,7 +1269,9 @@
++ 
++     invoke-direct {v5, v6}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
++ 
++-    invoke-virtual {v2, v4, v5}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+++    const/4 v10, 0x2
+++
+++    invoke-virtual {v2, v4, v5, v10}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
++ 
++     .line 752
++     iput-boolean v3, p0, Lorg/codeaurora/ims/ImsSubController;->mIsReceiverRegistered:Z
+ -- 
+-2.43.0
++2.47.3
++
+diff --git a/proprietary-files.txt b/proprietary-files.txt
+index d01b7c9..d86f12e 100644
+--- a/proprietary-files.txt
++++ b/proprietary-files.txt
+@@ -42,7 +42,6 @@ vendor/lib/rfsa/adsp/libhdr_skel.so
+ vendor/lib/rfsa/adsp/libhme_dsp_skel.so
+ vendor/lib/rfsa/adsp/libmctfengine_skel.so
+ vendor/lib/rfsa/adsp/libscveT2T_skel.so
+-vendor/lib/rfsa/adsp/libsw2dlut_dsp_skel.so
+ vendor/lib/rfsa/adsp/libworker_pool.so
+ 
+ # Audio libraries
+@@ -195,7 +194,6 @@ vendor/lib64/libcv_common.so
+ vendor/lib64/libcvp2_1.so
+ 
+ # Diag
+-system/lib64/vendor.qti.diaghal-V1-ndk.so:system_ext/lib64/vendor.qti.diaghal-V1-ndk.so
+ system_ext/lib64/vendor.qti.diaghal@1.0.so
+ vendor/bin/diag-router
+ vendor/etc/init/vendor.qti.diag.rc
+@@ -323,7 +321,6 @@ vendor/lib64/vendor.qti.hardware.dsp@1.0.so
+ vendor/bin/hw/vendor.qti.esepowermanager@1.1-service
+ vendor/etc/init/vendor.qti.esepowermanager@1.1-service.rc
+ vendor/lib64/hw/vendor.qti.esepowermanager@1.1-impl.so
+-vendor/lib64/libesepmconfig.so
+ vendor/lib64/vendor.qti.esepowermanager@1.0.so
+ vendor/lib64/vendor.qti.esepowermanager@1.1.so
+ 
+@@ -335,7 +332,6 @@ product/priv-app/EuiccGoogle/EuiccGoogle.apk;PRESIGNED
+ vendor/etc/vintf/manifest/manifest_IMoto_Fingerprint.xml
+ 
+ # FM
+-system/lib64/vendor.qti.hardware.fm-V1-ndk.so:system_ext/lib64/vendor.qti.hardware.fm-V1-ndk.so
+ system_ext/lib64/fm_helium.so
+ system_ext/lib64/libfm-hci.so
+ system_ext/lib64/vendor.qti.hardware.fm@1.0.so
+@@ -568,7 +564,6 @@ system_ext/lib64/vendor.qti.hardware.qccsyshal@1.1.so
+ system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so
+ system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2.so
+ system_ext/lib64/vendor.qti.hardware.qccvndhal@1.0.so
+-system_ext/lib64/vendor.qti.qccsyshal_aidl-V1-ndk.so
+ system_ext/lib64/vendor.qti.qccvndhal_aidl-V1-ndk.so
+ 
+ # QCC - vendor
+@@ -615,10 +610,6 @@ vendor/lib64/libqmiservices.so
+ vendor/lib64/libsmemlog.so
+ vendor/lib64/libsubsystem_control.so
+ 
+-# QSPA
+-system_ext/etc/init/qspa_system.rc
+-system_ext/etc/qspa/qspa_default.rc
+-
+ # QSPM
+ vendor/lib64/vendor.qti.qspmhal@1.0.so
+ 
+@@ -638,7 +629,7 @@ system_ext/etc/permissions/qti_libpermissions.xml
+ system_ext/etc/permissions/qti_permissions.xml
+ system_ext/etc/permissions/telephony_system-ext_privapp-permissions-qti.xml
+ system_ext/framework/qcrilhook.jar
+-system_ext/priv-app/QtiTelephony/QtiTelephony.apk
++system_ext/app/QtiTelephony/QtiTelephony.apk
+ system_ext/priv-app/qcrilmsgtunnel/qcrilmsgtunnel.apk
+ 
+ # RIL
+@@ -680,7 +671,50 @@ vendor/etc/qcril_database/upgrade/config/6.0_config.sql;FILEGROUP=proprietary_ri
+ vendor/etc/qcril_database/upgrade/config/7.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
+ vendor/etc/qcril_database/upgrade/config/8.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
+ vendor/etc/qcril_database/upgrade/config/9.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
+-vendor/etc/qcril_database/upgrade/ecc/mot_generated_ecc_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/0_initial.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/3_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/4_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/5_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/6_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/7_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/8_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/9_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/10_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/11_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/12_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/13_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/14_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/15_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/16_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/17_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/18_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/19_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/20_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/21_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/22_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/23_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/24_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/25_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/26_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/27_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/28_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/29_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/30_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/31_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/33_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/34_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/35_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/36_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/37_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/38_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/39_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/40_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/41_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/42_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/43_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/44_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/45_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
++vendor/etc/qcril_database/upgrade/ecc/46_version_qcrildb.sql;FILEGROUP=proprietary_rildb_ecc_sql_files
+ vendor/etc/qcril_database/upgrade/other/2_version_add_wps_config_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
+ vendor/etc/qcril_database/upgrade/other/3_version_update_wps_config_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
+ vendor/etc/qcril_database/upgrade/other/6_version_change_property_table_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
+@@ -808,7 +842,6 @@ system_ext/lib64/libdiag_system.so
+ system_ext/lib64/libimscamera_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimscamera_jni.so
+ system_ext/lib64/libimsmedia_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimsmedia_jni.so
+ system_ext/lib64/vendor.qti.ImsRtpService-V1-ndk.so
+-system_ext/lib64/vendor.qti.ImsRtpService-V2-ndk.so
+ system_ext/lib64/vendor.qti.imsrtpservice@3.0.so
+ system_ext/lib64/vendor.qti.imsrtpservice@3.1.so
+ system_ext/priv-app/ims/ims.apk
+@@ -963,20 +996,10 @@ vendor/lib64/vendor.qti.hardware.trustedui@1.2.so
+ 
+ # Venus firmware
+ vendor/firmware/venus_4mb.mbn
+-vendor/firmware/venus_4mb_ecdsa.mbn
+ vendor/firmware/venus_4mb_unsigned.mbn
+ vendor/firmware/venus_4mb_v6.mbn
+-vendor/firmware/venus_4mb_v6_rsa.mbn
+ vendor/firmware/venus_4mb_v7.mbn
+-vendor/firmware/venus_5mb.mbn
+-vendor/firmware/venus_5mb_ecdsa.mbn
+-vendor/firmware/venus_5mb_unsigned.mbn
+-vendor/firmware/venus_5mb_v6.mbn
+-vendor/firmware/venus_5mb_v6_rsa.mbn
+-vendor/firmware/venus_5mb_v7.mbn
+-vendor/firmware/venus_ecdsa.mbn
+ vendor/firmware/venus_v6.mbn
+-vendor/firmware/venus_v6_rsa.mbn
+ vendor/firmware/venus_v7.mbn
+ 
+ # VPP
+@@ -997,73 +1020,5 @@ vendor/lib64/libwvhidl.so
+ vendor/bin/cnss-daemon
+ vendor/etc/init/init.vendor.wlan.rc
+ 
+-# WiFi Display (system) - from marvel_g A171WEH.20
+-system/framework/WfdCommon.jar;BOOT_JAR|27251f8421652af8abffb1f3fd9449fe0ec64ee5|6d1f1d953c48a414e978263256e2ed3aec1580b7
+-system_ext/bin/wfdservice64|6b738758fe3d21d6d53d3fb522e1321b54592fa9
+-system_ext/etc/init/wfdservice.rc|907def8565d8f91f531ca7dfad880af05d540b0c
+-system_ext/etc/permissions/wfd-system-ext-privapp-permissions-qti.xml|6669d5ee462c981663b8ac573d84d334e4eed96c
+-system_ext/etc/seccomp_policy/wfdservice64.policy|1e331272649395423b11c575892e0bdc9433b820
+-system_ext/lib64/libmmrtpdecoder.so|51c486b525879c1239062f0fa6b591c3e0abaaa0
+-system_ext/lib64/libmmrtpencoder.so|946d85b6b852ee95e17b40b00c4c85ebfa72c85c
+-system_ext/lib64/libwfdavenhancements.so|e5a06c6ea07c0cd4ebb73b030b87bf5e51a553e3
+-system_ext/lib64/libwfdclient.so|ae443c8657e680558cce30039409cee1e6ab5505
+-system_ext/lib64/libwfdcommonutils.so|27c411978b486ccc075862fa2eff450990b9d47a
+-system_ext/lib64/libwfdconfigutils.so|d05d03298caf2e233c69689cf1fed0dd19a02be1
+-system_ext/lib64/libwfddisplayconfig.so|2717202736b678390be7518ce6f69a63079e4217
+-system_ext/lib64/libwfdmminterface.so|b560306dbc7b2bffb734c8eb6439dd3721f75c12
+-system_ext/lib64/libwfdmmsink.so|a250fd4085ec04345db8067f11962f57c3b166f0
+-system_ext/lib64/libwfdmmsrc_system.so|69e08746a9557ee5fba3e02a8170032db0fa0105
+-system_ext/lib64/libwfdnative.so;SYMLINK=system_ext/priv-app/WfdService/lib/arm64/libwfdnative.so|923acb22f26dc3aab5115cf685a161611e43c018
+-system_ext/lib64/libwfdrtsp.so|14eec96c4fa615096c473d5a269ba315a53cfd00
+-system_ext/lib64/libwfdservice.so|429839b831a8b16fb858179241dc6183c50bdf13|54624fd8c8ef2932e71c4b3ce176fb712e884f5a
+-system_ext/lib64/libwfdsinksm.so|e714120166d6480ada0b629ddd73c499c73c55a2
+-system_ext/lib64/libwfduibcinterface.so|62a596c93efa57bdc79b078d74a3ccf4d19d1f58
+-system_ext/lib64/libwfduibcsink.so|a6fc5d0245e23648812a535f7338d562c9317f09
+-system_ext/lib64/libwfduibcsinkinterface.so|2db07ec7a9a6206d2782439e247b35fbe62a550f
+-system_ext/lib64/libwfduibcsrc.so|ac3e0988fb5c36c6c4561f04e0e5d53d7de2ad76
+-system_ext/lib64/libwfduibcsrcinterface.so|d19e9b5c35f61cc696a9c999dce6eb11d781bd8c
+-system_ext/lib64/vendor.qti.hardware.wifidisplaysession@1.0.so|7b3051498476202797fce711a6dcc42ae6a7b8ea
+-system_ext/lib64/vendor.qti.hardware.wifidisplaysession_aidl-V2-ndk.so|b2f864d6ae621758bef6f4081af353e2e11e04d8
+-system_ext/priv-app/WfdService/WfdService.apk|7d7e4ce1ec07338f1d2abf39035a8f44714a4a40
+-
+-# WiFi Display (vendor)
+-vendor/bin/wfdhdcphalservice
+-vendor/bin/wfdvndservice
+-vendor/bin/wifidisplayhalservice
+-vendor/etc/init/android.hardware.drm@1.1-service.wfdhdcp.rc
+-vendor/etc/init/com.qualcomm.qti.wifidisplayhal@1.0-service.rc
+-vendor/etc/init/wfdvndservice.rc
+-vendor/etc/seccomp_policy/wfdhdcphalservice.policy
+-vendor/etc/seccomp_policy/wfdvndservice.policy
+-vendor/etc/seccomp_policy/wifidisplayhalservice.policy
+-vendor/etc/ArmHDCP_QTI_Android.cfg
+-vendor/etc/wfdconfig.xml
+-vendor/lib64/hw/vendor.qti.hardware.wifidisplaysession@1.0-impl.so
+-vendor/lib64/libDxHdcp.so
+-vendor/lib64/libFileMux_proprietary.so
+-vendor/lib64/libmm-hdcpmgr.so
++# Qualcomm multimedia OS abstraction (Wi-Fi Display itself is left out)
+ vendor/lib64/libmmosal_vendor.so
+-vendor/lib64/libmmrtpdecoder_vendor.so
+-vendor/lib64/libmmrtpencoder_vendor.so
+-vendor/lib64/libwfdcodecv4l2_proprietary.so
+-vendor/lib64/libwfdcommonutils_proprietary.so
+-vendor/lib64/libwfdconfigutils_proprietary.so
+-vendor/lib64/libwfddisplayconfig_vendor.so
+-vendor/lib64/libwfdhdcpcp.so
+-vendor/lib64/libwfdhdcpservice_proprietary.so
+-vendor/lib64/libwfdmminterface_proprietary.so
+-vendor/lib64/libwfdmmservice_proprietary.so
+-vendor/lib64/libwfdmmsrc_proprietary.so
+-vendor/lib64/libwfdmodulehdcpsession.so
+-vendor/lib64/libwfdrtsp_vendor.so
+-vendor/lib64/libwfdsessionmodule.so
+-vendor/lib64/libwfdsourcesession_proprietary.so
+-vendor/lib64/libwfdsourcesm_proprietary.so
+-vendor/lib64/libwfduibcinterface_vendor.so
+-vendor/lib64/libwfduibcsink_vendor.so
+-vendor/lib64/libwfduibcsinkinterface_vendor.so
+-vendor/lib64/libwfduibcsrc_vendor.so
+-vendor/lib64/libwfduibcsrcinterface_vendor.so
+-vendor/lib64/libwfdutils_proprietary.so
+-vendor/lib64/vendor.qti.hardware.wifidisplaysession@1.0.so;MODULE_SUFFIX=_vendor
+-vendor/lib64/vendor.qti.hardware.wifidisplaysessionl@1.0-halimpl.so
+diff --git a/resource-overlay/common/Frameworks/res/values/config.xml b/resource-overlay/common/Frameworks/res/values/config.xml
+index e060e61..9b4e1b9 100644
+--- a/resource-overlay/common/Frameworks/res/values/config.xml
++++ b/resource-overlay/common/Frameworks/res/values/config.xml
+@@ -68,7 +68,7 @@
+          * The remote submix module "audio.r_submix.default" must be installed on the device.
+          * The device must be provisioned with HDCP keys (for protected content).
+     -->
+-    <bool name="config_enableWifiDisplay">true</bool>
++    <bool name="config_enableWifiDisplay">false</bool>
+ 
+     <!-- Set to true if the wifi display supports compositing content stored
+          in gralloc protected buffers.  For this to be true, there must exist
+@@ -82,7 +82,7 @@
+          This flag controls whether the {@link Display#FLAG_SUPPORTS_PROTECTED_BUFFERS}
+          flag is set for wifi displays.
+     -->
+-    <bool name="config_wifiDisplaySupportsProtectedBuffers">true</bool>
++    <bool name="config_wifiDisplaySupportsProtectedBuffers">false</bool>
+ 
+     <!-- set to false if we need to show user confirmation
+          when alpha identifier is not provided by the UICC -->
+diff --git a/vintf/manifest.xml b/vintf/manifest.xml
+index 89de734..064b7f0 100644
+--- a/vintf/manifest.xml
++++ b/vintf/manifest.xml
+@@ -24,12 +24,6 @@
+         <transport>hwbinder</transport>
+         <fqname>@2.7::ICameraProvider/legacy/1</fqname>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.drm</name>
+-        <transport>hwbinder</transport>
+-        <fqname>@1.3::ICryptoFactory/wfdhdcp</fqname>
+-        <fqname>@1.3::IDrmFactory/wfdhdcp</fqname>
+-    </hal>
+     <hal format="hidl">
+         <name>android.hardware.gatekeeper</name>
+         <transport>hwbinder</transport>
+@@ -255,14 +249,6 @@
+         <transport>hwbinder</transport>
+         <fqname>@1.0::ISoter/default</fqname>
+     </hal>
+-    <hal format="hidl">
+-        <name>vendor.qti.hardware.wifidisplaysession</name>
+-        <transport>hwbinder</transport>
+-        <fqname>@1.0::IWifiDisplaySession/wifidisplaysession</fqname>
+-        <fqname>@1.0::IWifiDisplaySessionAudioTrack/wifidisplaysessionaudiotrack</fqname>
+-        <fqname>@1.0::IWifiDisplaySessionImageTrack/wifidisplaysessionimagetrack</fqname>
+-        <fqname>@1.0::IWifiDisplaySessionVideoTrack/wifidisplaysessionvideotrack</fqname>
+-    </hal>
+     <hal format="hidl">
+         <name>vendor.qti.ims.callinfo</name>
+         <transport>hwbinder</transport>
