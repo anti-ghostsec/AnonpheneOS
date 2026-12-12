@@ -6,7 +6,7 @@ Qualcomm phone and a Tensor Pixel need different drivers), but the hardening is 
 
 | Phone family | Starting kernel | Status |
 |---|---|---|
-| Moto G Stylus 5G 2023 (genevn, Snapdragon 6 Gen 1) | Motorola's 5.10 as LineageOS keeps it (`kernel/motorola/sm7435`, 5.10.272) | Config checked; first build next |
+| Moto G Stylus 5G 2023 (genevn, Snapdragon 6 Gen 1) | Motorola's 5.10 as LineageOS keeps it, forked as [anti-ghostsec/AnonpheneOS-kernel-sm7435](https://github.com/anti-ghostsec/AnonpheneOS-kernel-sm7435) (branch `anonphene`) | Hardening ported; full build and boot test next |
 | Pixels | GrapheneOS's Pixel kernels (6.1 / 6.18), already hardened | Later |
 
 ## The shared hardening
@@ -31,13 +31,31 @@ Qualcomm phone and a Tensor Pixel need different drivers), but the hardening is 
 
 ## On genevn (Linux 5.10)
 
+Ported onto Motorola's 5.10 in our fork (each commit credits its author and names its source):
+
+- **GrapheneOS's process restrictions, whole series:** `grapheneos_flags`, blocking dynamic code
+  and ptrace per app, `DISABLE_HARDENED_MALLOC`, auditing (11 commits; the ptrace one rewritten
+  for 5.10's SELinux API). Apps get the same per-app protection as on a Pixel.
+- **linux-hardened's 5.10 series** (anthraxx/linux-hardened, 5.10.275-hardened1): 88 of its
+  commits apply as they are, covering most of GrapheneOS's other changes in their 5.10 form:
+  brk and argument-block randomization, stack entropy, `__ro_after_init` and read-only sysctl
+  tables, `deny_new_usb`, TIOCSTI and perf restrictions, slab page-type checks, alloc_size
+  attributes, safer defaults. Two more ported by hand (slub settings read-only, verifying that
+  freed pages were wiped).
+- **Random kernel stack offset per system call:** upstream 5.13's, backported, on by default.
+
+Still to port by hand (they touch slub code Android changed): random slab canaries,
+`init_on_free`/`init_on_alloc` for slab caches with constructors, slab sanitization checks,
+writable function pointer detection, `extra_latent_entropy`. Then a full build and boot test.
+If a build won't boot, the first suspect is linux-hardened's intra-object `FORTIFY_SOURCE`
+check catching a real overflow in a vendor driver.
+
 Already on in Motorola's config: Clang CFI, shadow call stack, BTI and pointer authentication,
 `init_on_alloc`, stack protector, hardened usercopy, slab freelist hardening and randomization,
 KFENCE, full LTO, BPF JIT always on.
 
-Needs backporting (not in 5.10): random kernel stack offset per system call (5.13), Clang
-randomized struct layout (5.19: GCC-plugin only before; the kernel is built with Clang), and
-parts of the process-restriction patches written against 6.1's SELinux code.
+Not in 5.10 and not backported yet: Clang randomized struct layout (5.19; GCC-plugin only
+before, and the kernel is built with Clang).
 
 Can't be had on this hardware: memory tagging (the chip's cores lack MTE, though the config
 option is on, it does nothing here).
