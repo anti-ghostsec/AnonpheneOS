@@ -1,0 +1,4 @@
+# The newest AnonpheneOS release for each kind of phone, read by every phone's update check
+# (packages/AnonUpdates). One line per device: "<device> <tag>", the device being the build's
+# ro.product.system.device: generic_arm64 for the GSI, the codename for a phone's own build
+# (genevn, and so on). Publishing a release adds or updates its devices' lines here.

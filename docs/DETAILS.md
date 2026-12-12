@@ -157,8 +157,10 @@ cloud machine for a few hours is the usual way to build without such a PC.
 
 There are no prebuilt images yet. Releases will be signed with AnonpheneOS's own keys. Each
 build carries a release number (`ro.anonphene.release`, YYYYMMDDHH, set by `build.sh` or by
-`ANONPHENE_RELEASE`); publish it on GitHub as the tag `release-<number>` so phones on older
-releases are told about it.
+`ANONPHENE_RELEASE`); publish it on GitHub as the tag `release-<number>`, with each phone's
+images named after it, and add a line for each of those phones to `releases/latest.txt`
+(`<device> release-<number>`) so phones on older releases are told about it. A release can hold
+one kind of phone or several; phones are added one at a time.
 
 ## Tests
 
@@ -238,9 +240,10 @@ resources, the no-logs settings, and a scan for private details.
   unencrypted by the folder's key (it's still covered by the phone's own encryption).
 - **The dialer code needs a dialer that sends secret codes.** The included one does; some
   third-party dialers don't.
-- **Updates are a notice, not an install.** About once a day, at no set time, the phone asks
-  GitHub which AnonpheneOS release is newest (it only reads the release's name; GitHub sees the
-  phone's IP address) and shows a notification for a newer one. Installing it means flashing the
+- **Updates are a notice, not an install.** About once a day, at no set time, the phone reads
+  AnonpheneOS's list of the newest release for each kind of phone (one small file on GitHub, the
+  same for every phone, so the request doesn't say which phone asks; GitHub sees the phone's IP
+  address) and shows a notification when its own kind has a newer one. Installing it means flashing the
   new image, as on the first install. Settings → AnonpheneOS privacy → Check for updates turns
   the checks off. GrapheneOS's own updater isn't built in.
 - **Two VPN details need a device test.** A folder VPN's connection made while the main VPN was
