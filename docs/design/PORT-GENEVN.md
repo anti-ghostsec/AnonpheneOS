@@ -52,9 +52,18 @@ sizes. Proprietary files: `vendor/motorola/genevn` and `vendor/motorola/sm7435-c
   `LineageApertureAppCommon` and vendor.lineage.* HALs (livedisplay, touch, powershare,
   health charging control). The HALs are vendor-side and can stay (with their small interface
   repo); the SDK and app overlays are dropped.
-- **Kernel.** Motorola's 5.10 kernel as LineageOS maintains it, not GrapheneOS's hardened Pixel
-  kernels. Security fixes depend on LineageOS and Motorola merging Linux stable and Qualcomm
-  bulletins.
+- **Kernel: AnonpheneOS's own.** Motorola's 5.10 kernel (5.10.272 in LineageOS's tree) is the only
+  source with this phone's Qualcomm and Moto drivers, so it's the starting point, forked into
+  anti-ghostsec and owned from then on. On top of it:
+  - GrapheneOS's kernel hardening (their `kernel_common-6.1` changes), backported to 5.10 where
+    5.10 lacks the underlying feature;
+  - Google's `android12-5.10` security backports, merged as they land;
+  - a hardened config: Clang CFI, shadow call stack, `init_on_alloc`/`init_on_free`, randomized
+    kernel stack offset, no unprivileged BPF or userfaultfd, no io_uring, no debugfs, kernel
+    lockdown, and every module signed with our own key with signatures enforced (every module is
+    built from source here; any prebuilt module from the stock firmware has to be replaced first).
+  Moving this phone to a newer kernel would mean porting every Qualcomm driver for the chip; that
+  stays a long-term goal, not a first step.
 - **hardened_malloc.** It's the system allocator for every process, including vendor ones that
   run Qualcomm and Moto blobs (camera, IMS, RIL). Blobs with memory bugs that stock tolerates
   will crash; GrapheneOS handles this on Pixels with per-binary compatibility exceptions, and the
@@ -77,7 +86,8 @@ sizes. Proprietary files: `vendor/motorola/genevn` and `vendor/motorola/sm7435-c
   Pixel's Titan chip. The Secure Folder's Argon2id passphrase and keyfiles carry the weight.
 - **Firmware and vendor blobs stay at stock's last release** (here: May 2026 patch level), and
   end when Motorola stops updating the phone. Modem and TEE fixes can't come from us.
-- **Kernel hardening** is LineageOS's, not GrapheneOS's.
+- **The kernel is 5.10**, as Qualcomm's drivers for this chip are: our hardening goes on top, but
+  features that only exist in newer kernels can't all be backported.
 - **Hardware attestation (Auditor)** can't vouch for the OS.
 
 ## Licensing
