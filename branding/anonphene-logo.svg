@@ -16,7 +16,6 @@
 <polygon points="256,244 214,250 194,294 214,334 256,344" fill="#bc5a32" stroke="#15181b" stroke-width="6.14035" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon points="256,244 298,250 318,294 298,334 256,344" fill="#d26a3f" stroke="#15181b" stroke-width="6.14035" stroke-linejoin="round" stroke-linecap="round"/>
 <polygon points="242,232 270,232 274,272 238,272" fill="#4a535c" stroke="#15181b" stroke-width="6.14035" stroke-linejoin="round" stroke-linecap="round"/>
-<polygon points="236,344 276,344 268,364 244,364" fill="#bc5a32" stroke="#15181b" stroke-width="6.14035" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="256" cy="150" r="15" fill="#1d2125"/>
 <polygon points="248,158 264,158 271,204 241,204" fill="#1d2125"/>
 <polygon points="234,274 278,274 270,294 256,302 242,294" fill="#15181b"/>

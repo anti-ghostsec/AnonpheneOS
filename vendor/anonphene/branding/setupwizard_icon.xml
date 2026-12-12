@@ -85,12 +85,6 @@
         android:strokeWidth="6.14"
         android:strokeLineJoin="round"
         android:strokeLineCap="round"/>
-    <path android:pathData="M236,344 L276,344 L268,364 L244,364 Z"
-        android:fillColor="#bc5a32"
-        android:strokeColor="#15181b"
-        android:strokeWidth="6.14"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round"/>
     <path android:pathData="M241,150 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0 Z"
         android:fillColor="#1d2125"/>
     <path android:pathData="M248,158 L264,158 L271,204 L241,204 Z"
