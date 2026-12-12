@@ -1,0 +1,43 @@
+// Symbol shims for Android 14 vendor blobs on a newer platform: each provides old symbols
+// the blobs still import, forwarding to today's libbase, libhidlbase and libgui.
+// Sources from LineageOS's android_hardware_lineage_compat (Apache-2.0), commit
+// f94b92825fe40b51ad03cc000abea3405ed148f4. Only these sources are taken; that repo's
+// prebuilt binaries are not used. libgui_buffer_shim_vendor links libgui here, which is
+// vendor_available (LineageOS links its libgui_vendor copy).
+
+cc_library {
+    name: "libbase_shim",
+    shared_libs: ["libbase"],
+    srcs: [
+        "libbase/file.cpp",
+        "libbase/logging.cpp",
+        "libbase/strings.cpp",
+    ],
+    vendor: true,
+}
+
+cc_library {
+    name: "libhidlbase_shim",
+    srcs: [
+        "libhidlbase/gBnsConstructorMap.cpp",
+        "libhidlbase/Parcel.cpp",
+    ],
+    shared_libs: ["libhidlbase"],
+    compile_multilib: "both",
+    vendor: true,
+}
+
+cc_library_shared {
+    name: "libgui_buffer_shim_vendor",
+    shared_libs: [
+        "libgui",
+        "libutils",
+    ],
+    srcs: [
+        "libgui/GraphicBufferProducer.cpp",
+        "libgui/SurfaceComposerClient.cpp",
+        "libgui/BufferItemConsumer.cpp",
+    ],
+    compile_multilib: "64",
+    vendor: true,
+}

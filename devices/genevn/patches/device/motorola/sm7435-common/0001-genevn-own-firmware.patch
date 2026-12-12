@@ -6,7 +6,13 @@ LineageOS pins the shared sm7435 list to avatrn's Android 16 firmware. Against g
   config_enableWifiDisplay overlay go with it; libmmosal_vendor stays.
 - QSPA and four Android 16-only interface libraries (diaghal-V1, fm-V1, ImsRtpService-V2,
   qccsyshal_aidl-V1) aren't in genevn's firmware; their older versions in the list are.
+- QCC is left out: Qualcomm's upload agent (file upload requests to a remote side, a stats
+  dropbox in /data/vendor/qdma, a microdump collector), with its HALs and framework manifest.
+- GPS: xtra-daemon is left out (it downloads assistance data from Qualcomm's xtracloud.net and
+  links QCC's file agent) and disabled in izat.conf; gps.conf no longer asks
+  time.xtracloud.net for the time. GPS works without it; a cold first fix takes longer.
 - QtiTelephony is in system_ext/app on genevn.
+- Blobs that link LineageOS's libgui_vendor are pointed at libgui, the same library here.
 - Vendor side: genevn's own emergency-number database updates (numbered ecc/*.sql, where
   avatrn has one Motorola-generated file); its own set of video firmware (venus) variants;
   libsw2dlut_dsp_skel and libesepmconfig aren't in its firmware.
@@ -15,28 +21,90 @@ LineageOS pins the shared sm7435 list to avatrn's Android 16 firmware. Against g
   in ims-patches/, are by LineageOS contributors Erfan Abdi, Vachounet, Andrew Hexen,
   SGCMarkus and Cosmin Tanislav.
 
+diff --git a/common.mk b/common.mk
+index 5f1851c..a136ca5 100644
+--- a/common.mk
++++ b/common.mk
+@@ -122,7 +122,6 @@ PRODUCT_PACKAGES += \
+     android.hardware.gnss-aidl-impl-qti \
+     android.hardware.gnss-aidl-service-qti \
+     gnss@2.0-base.policy \
+-    gnss@2.0-xtra-daemon.policy \
+     libbatching \
+     libgeofencing \
+     libgnss \
+@@ -369,7 +368,6 @@ PRODUCT_COPY_FILES += \
+     vendor/qcom/opensource/vibrator/excluded-input-devices.xml:$(TARGET_COPY_OUT_VENDOR)/etc/excluded-input-devices.xml
+ 
+ # VINTF
+-DEVICE_FRAMEWORK_MANIFEST_FILE += device/motorola/sm7435-common/vintf/framework_manifest.xml
+ DEVICE_FRAMEWORK_COMPATIBILITY_MATRIX_FILE += \
+     hardware/motorola/vintf/device_framework_matrix.xml \
+     hardware/qcom-caf/common/vendor_framework_compatibility_matrix.xml
 diff --git a/extract-files.py b/extract-files.py
-index 57c951f..726d6a2 100755
+index 57c951f..6d3b650 100755
 --- a/extract-files.py
 +++ b/extract-files.py
-@@ -50,16 +50,12 @@ lib_fixups: lib_fixups_user_type = {
+@@ -41,25 +41,19 @@ lib_fixups: lib_fixups_user_type = {
+         'vendor.qti.hardware.dpmservice@1.0',
+         'vendor.qti.hardware.dpmservice@1.1',
+         'vendor.qti.hardware.fm@1.0',
+-        'vendor.qti.hardware.qccsyshal@1.0',
+-        'vendor.qti.hardware.qccsyshal@1.1',
+-        'vendor.qti.hardware.qccvndhal@1.0',
+         'vendor.qti.hardware.wifidisplaysession@1.0',
+         'vendor.qti.imsrtpservice@3.0',
+     ): lib_fixup_vendor_suffix,
  }
  
  blob_fixups: blob_fixups_user_type = {
 -    'system/framework/WfdCommon.jar': blob_fixup()
 -        .apktool_patch('blob-patches/WfdCommon.patch'),
++    # GrapheneOS has no libgui_vendor (a LineageOS rename); libgui is vendor_available.
++    ('vendor/bin/hw/motorola.hardware.camera.desktop@2.0-service', 'vendor/lib64/soundfx/libspeakerbundle.so', ): blob_fixup()
++        .replace_needed('libgui_vendor.so', 'libgui.so'),
      'system_ext/etc/permissions/moto-telephony.xml': blob_fixup()
          .regex_replace('/system/', '/system_ext/'),
 -    'system_ext/lib64/libwfdservice.so': blob_fixup()
 -        .replace_needed('android.media.audio.common.types-V4-cpp.so', 'android.media.audio.common.types-V5-cpp.so'),
-     'system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so': blob_fixup()
-         .replace_needed('libprotobuf-cpp-full.so', 'libprotobuf-cpp-full-21.7.so'),
+-    'system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so': blob_fixup()
+-        .replace_needed('libprotobuf-cpp-full.so', 'libprotobuf-cpp-full-21.7.so'),
      'system_ext/priv-app/ims/ims.apk': blob_fixup()
 -        .apktool_patch('ims-patches'),
 +        .apktool_patch('ims-patches-genevn'),
      ('vendor/bin/hw/android.hardware.security.keymint-service-qti','vendor/lib64/libqtikeymint.so',): blob_fixup()
          .replace_needed('android.hardware.security.keymint-V1-ndk_platform.so', 'android.hardware.security.keymint-V1-ndk.so')
          .replace_needed('android.hardware.security.secureclock-V1-ndk_platform.so','android.hardware.security.secureclock-V1-ndk.so')
+diff --git a/gps/etc/gps.conf b/gps/etc/gps.conf
+index 10bc7d6..9c8f11b 100644
+--- a/gps/etc/gps.conf
++++ b/gps/etc/gps.conf
+@@ -4,7 +4,8 @@
+ ERR_ESTIMATE=0
+ 
+ #NTP server
+-NTP_SERVER=time.xtracloud.net
++# AnonpheneOS: no time requests to Qualcomm's server; the platform's network time is used.
++#NTP_SERVER=time.xtracloud.net
+ 
+ #XTRA CA path
+ XTRA_CA_PATH=/usr/lib/ssl-1.1/certs
+diff --git a/gps/etc/izat.conf b/gps/etc/izat.conf
+index 9b16e95..8a99aba 100644
+--- a/gps/etc/izat.conf
++++ b/gps/etc/izat.conf
+@@ -195,9 +195,10 @@ HARDWARE_TYPE=all
+ VENDOR_ENHANCED_PROCESS=1
+ LAUNCH_ON_OPTIN=0
+ 
++# AnonpheneOS: XTRA (assistance data from Qualcomm's xtracloud.net) is not shipped.
+ PROCESS_NAME=xtra-daemon
+ PROCESS_ARGUMENT=
+-PROCESS_STATE=ENABLED
++PROCESS_STATE=DISABLED
+ PROCESS_GROUPS=inet gps system
+ PREMIUM_FEATURE=0
+ IZAT_FEATURE_MASK=0
 diff --git a/ims-patches-genevn/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch b/ims-patches-genevn/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
 new file mode 100644
 index 0000000..0ec35d2
@@ -375,7 +443,7 @@ index 0000000..91acf29
 +2.47.3
 +
 diff --git a/proprietary-files.txt b/proprietary-files.txt
-index d01b7c9..d86f12e 100644
+index d01b7c9..037d803 100644
 --- a/proprietary-files.txt
 +++ b/proprietary-files.txt
 @@ -42,7 +42,6 @@ vendor/lib/rfsa/adsp/libhdr_skel.so
@@ -410,15 +478,49 @@ index d01b7c9..d86f12e 100644
  system_ext/lib64/fm_helium.so
  system_ext/lib64/libfm-hci.so
  system_ext/lib64/vendor.qti.hardware.fm@1.0.so
-@@ -568,7 +564,6 @@ system_ext/lib64/vendor.qti.hardware.qccsyshal@1.1.so
- system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so
- system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2.so
- system_ext/lib64/vendor.qti.hardware.qccvndhal@1.0.so
--system_ext/lib64/vendor.qti.qccsyshal_aidl-V1-ndk.so
- system_ext/lib64/vendor.qti.qccvndhal_aidl-V1-ndk.so
+@@ -353,7 +349,6 @@ vendor/bin/engine-service
+ vendor/bin/garden_app
+ vendor/bin/loc_launcher
+ vendor/bin/lowi-server
+-vendor/bin/xtra-daemon
+ vendor/etc/init/loc-launcher.rc
+ vendor/etc/vintf/manifest/vendor.qti.gnss-service.xml
+ vendor/lib64/libcdfw.so
+@@ -554,33 +549,6 @@ vendor/lib64/vendor.qti.hardware.alarm@1.0.so
+ system_ext/etc/public.libraries-qti.txt
+ vendor/etc/public.libraries.txt
  
- # QCC - vendor
-@@ -615,10 +610,6 @@ vendor/lib64/libqmiservices.so
+-# QCC - System
+-system_ext/app/QCC/QCC.apk
+-system_ext/bin/qccsyshal@1.2-service
+-system_ext/etc/init/vendor.qti.hardware.qccsyshal@1.2-service.rc
+-system_ext/etc/permissions/com.qti.qcc.vendor_qcc.xml
+-system_ext/lib64/libqcc.so
+-system_ext/lib64/libqcc_file_agent_sys.so
+-system_ext/lib64/libqccdme.so
+-system_ext/lib64/libqccfileservice.so
+-system_ext/lib64/vendor.qti.hardware.qccsyshal@1.0.so
+-system_ext/lib64/vendor.qti.hardware.qccsyshal@1.1.so
+-system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so
+-system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2.so
+-system_ext/lib64/vendor.qti.hardware.qccvndhal@1.0.so
+-system_ext/lib64/vendor.qti.qccsyshal_aidl-V1-ndk.so
+-system_ext/lib64/vendor.qti.qccvndhal_aidl-V1-ndk.so
+-
+-# QCC - vendor
+-vendor/etc/init/init.qdmastats.rc
+-vendor/lib64/hw/vendor.qti.hardware.qccvndhal@1.0-impl.so
+-vendor/lib64/libgrpc++_unsecure.so:vendor/lib64/libgrpc++_unsecure_prebuilt.so;FIX_SONAME
+-vendor/lib64/libqcc_file_agent.so
+-vendor/lib64/vendor.qti.hardware.qccsyshal@1.0.so;MODULE_SUFFIX=_vendor
+-vendor/lib64/vendor.qti.hardware.qccsyshal@1.1.so;MODULE_SUFFIX=_vendor
+-vendor/lib64/vendor.qti.hardware.qccvndhal@1.0-halimpl.so
+-vendor/lib64/vendor.qti.hardware.qccvndhal@1.0.so;MODULE_SUFFIX=_vendor
+-
+ # QCV
+ vendor/bin/init.qti.qcv.sh
+ vendor/etc/init/init.qti.qcv.rc
+@@ -615,10 +583,6 @@ vendor/lib64/libqmiservices.so
  vendor/lib64/libsmemlog.so
  vendor/lib64/libsubsystem_control.so
  
@@ -429,7 +531,7 @@ index d01b7c9..d86f12e 100644
  # QSPM
  vendor/lib64/vendor.qti.qspmhal@1.0.so
  
-@@ -638,7 +629,7 @@ system_ext/etc/permissions/qti_libpermissions.xml
+@@ -638,7 +602,7 @@ system_ext/etc/permissions/qti_libpermissions.xml
  system_ext/etc/permissions/qti_permissions.xml
  system_ext/etc/permissions/telephony_system-ext_privapp-permissions-qti.xml
  system_ext/framework/qcrilhook.jar
@@ -438,7 +540,7 @@ index d01b7c9..d86f12e 100644
  system_ext/priv-app/qcrilmsgtunnel/qcrilmsgtunnel.apk
  
  # RIL
-@@ -680,7 +671,50 @@ vendor/etc/qcril_database/upgrade/config/6.0_config.sql;FILEGROUP=proprietary_ri
+@@ -680,7 +644,50 @@ vendor/etc/qcril_database/upgrade/config/6.0_config.sql;FILEGROUP=proprietary_ri
  vendor/etc/qcril_database/upgrade/config/7.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
  vendor/etc/qcril_database/upgrade/config/8.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
  vendor/etc/qcril_database/upgrade/config/9.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
@@ -490,7 +592,7 @@ index d01b7c9..d86f12e 100644
  vendor/etc/qcril_database/upgrade/other/2_version_add_wps_config_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
  vendor/etc/qcril_database/upgrade/other/3_version_update_wps_config_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
  vendor/etc/qcril_database/upgrade/other/6_version_change_property_table_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
-@@ -808,7 +842,6 @@ system_ext/lib64/libdiag_system.so
+@@ -808,7 +815,6 @@ system_ext/lib64/libdiag_system.so
  system_ext/lib64/libimscamera_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimscamera_jni.so
  system_ext/lib64/libimsmedia_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimsmedia_jni.so
  system_ext/lib64/vendor.qti.ImsRtpService-V1-ndk.so
@@ -498,7 +600,7 @@ index d01b7c9..d86f12e 100644
  system_ext/lib64/vendor.qti.imsrtpservice@3.0.so
  system_ext/lib64/vendor.qti.imsrtpservice@3.1.so
  system_ext/priv-app/ims/ims.apk
-@@ -963,20 +996,10 @@ vendor/lib64/vendor.qti.hardware.trustedui@1.2.so
+@@ -963,20 +969,10 @@ vendor/lib64/vendor.qti.hardware.trustedui@1.2.so
  
  # Venus firmware
  vendor/firmware/venus_4mb.mbn
@@ -519,7 +621,7 @@ index d01b7c9..d86f12e 100644
  vendor/firmware/venus_v7.mbn
  
  # VPP
-@@ -997,73 +1020,5 @@ vendor/lib64/libwvhidl.so
+@@ -997,73 +993,5 @@ vendor/lib64/libwvhidl.so
  vendor/bin/cnss-daemon
  vendor/etc/init/init.vendor.wlan.rc
  
@@ -616,6 +718,23 @@ index e060e61..9b4e1b9 100644
  
      <!-- set to false if we need to show user confirmation
           when alpha identifier is not provided by the UICC -->
+diff --git a/vintf/framework_manifest.xml b/vintf/framework_manifest.xml
+deleted file mode 100644
+index 87b00a2..0000000
+--- a/vintf/framework_manifest.xml
++++ /dev/null
+@@ -1,11 +0,0 @@
+-<manifest version="1.0" type="framework">
+-    <hal format="hidl">
+-        <name>vendor.qti.hardware.qccsyshal</name>
+-        <transport>hwbinder</transport>
+-        <version>1.2</version>
+-        <interface>
+-            <name>IQccsyshal</name>
+-            <instance>qccsyshal</instance>
+-        </interface>
+-    </hal>
+-</manifest>
 diff --git a/vintf/manifest.xml b/vintf/manifest.xml
 index 89de734..064b7f0 100644
 --- a/vintf/manifest.xml

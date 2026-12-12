@@ -1,0 +1,17 @@
+Point libmot_chi_desktop_helper at libgui: GrapheneOS has no libgui_vendor (a LineageOS
+rename of the same library, which is vendor_available here).
+
+diff --git a/extract-files.py b/extract-files.py
+index 957935a..218fa5d 100755
+--- a/extract-files.py
++++ b/extract-files.py
+@@ -62,6 +62,9 @@ def blob_fixup_graphic_buffer_size(
+ 
+ 
+ blob_fixups: blob_fixups_user_type = {
++    # GrapheneOS has no libgui_vendor (a LineageOS rename); libgui is vendor_available.
++    ('vendor/lib64/libmot_chi_desktop_helper.so', ): blob_fixup()
++        .replace_needed('libgui_vendor.so', 'libgui.so'),
+     'vendor/lib64/libcamximageformatutils.so': blob_fixup().replace_needed(
+         'vendor.qti.hardware.display.config-V2-ndk_platform.so',
+         'vendor.qti.hardware.display.config-V2-ndk.so',
