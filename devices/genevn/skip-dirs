@@ -1,0 +1,25 @@
+# Folders the genevn build skips (see scripts/build.sh). genevn only uses power-libperfmgr
+# from hardware/google/pixel; the rest is for Pixels and much of it needs Pixel-only
+# libraries (the Titan M chip's, Pixel stats).
+hardware/google/pixel/HardwareInfo
+hardware/google/pixel/atrace
+hardware/google/pixel/citadel
+hardware/google/pixel/common
+hardware/google/pixel/fastboot
+hardware/google/pixel/health
+hardware/google/pixel/lineage_health
+hardware/google/pixel/misc_writer
+hardware/google/pixel/mm
+hardware/google/pixel/pixelstats
+hardware/google/pixel/powershare
+hardware/google/pixel/rebalance_interrupts
+hardware/google/pixel/recovery
+hardware/google/pixel/sscoredump
+hardware/google/pixel/thermal
+hardware/google/pixel/touch
+hardware/google/pixel/usb
+hardware/google/pixel/wifi_ext
+# Only fwk-detect is built from core-utils-vendor; genevn's QSPA comes from its stock files.
+vendor/qcom/opensource/core-utils-vendor/qspaframework
+vendor/qcom/opensource/core-utils-vendor/qspainterface
+vendor/qcom/opensource/core-utils-vendor/qspaservice

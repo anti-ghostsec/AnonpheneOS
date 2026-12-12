@@ -73,6 +73,15 @@
            revision="d7cc05840b4ff02790742a8e71196479a2bdf671" clone-depth="1" />
   <project name="android_hardware_lineage_interfaces" path="hardware/lineage/interfaces" remote="lineage"
            revision="17defbdde35213d2fe2cb64815b128b0b690b10f" clone-depth="1" />
+  <!-- Settings page resources MotoExtTelephony (5G modes, SIM switching) is built with. -->
+  <project name="android_packages_resources_devicesettings" path="packages/resources/devicesettings" remote="lineage"
+           revision="2ce5243cdf6c5d06f73404081631fa316488cc08" />
+  <!-- libqti_vndfwk_detect_vendor, which the GPS service links. -->
+  <project name="android_vendor_qcom_opensource_core-utils-vendor" path="vendor/qcom/opensource/core-utils-vendor" remote="lineage"
+           revision="414fa42592568a6d9537f804c3d7dd4a95fcfd86" />
+  <!-- libvmmem, which the display memory allocator (gralloc) links. -->
+  <project name="android_vendor_qcom_opensource_libvmmem" path="vendor/qcom/opensource/libvmmem" remote="lineage"
+           revision="a4a0b08614eb1de238dd1fbe4cef94213560d5f1" />
   <project name="android_device_lineage_sepolicy" path="device/lineage/sepolicy" remote="lineage"
            revision="d6071a6cf321eb14fbab96b9c2910ea5eccb5baa" clone-depth="1" />
   <project name="android_vendor_qcom_opensource_display" path="vendor/qcom/opensource/display" remote="lineage"
