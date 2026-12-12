@@ -10,14 +10,16 @@ LineageOS pins the shared sm7435 list to avatrn's Android 16 firmware. Against g
 - Vendor side: genevn's own emergency-number database updates (numbered ecc/*.sql, where
   avatrn has one Motorola-generated file); its own set of video firmware (venus) variants;
   libsw2dlut_dsp_skel and libesepmconfig aren't in its firmware.
-- The four IMS app patches are ported to genevn's ims.apk (same changes; the fourth covers all
-  six registerReceiver calls in this version).
+- The four IMS app patches are ported to genevn's ims.apk, in ims-patches-genevn/ (same
+  changes; the fourth covers all six registerReceiver calls in this version). The originals,
+  in ims-patches/, are by LineageOS contributors Erfan Abdi, Vachounet, Andrew Hexen,
+  SGCMarkus and Cosmin Tanislav.
 
 diff --git a/extract-files.py b/extract-files.py
-index 57c951f..8e89fe4 100755
+index 57c951f..726d6a2 100755
 --- a/extract-files.py
 +++ b/extract-files.py
-@@ -50,12 +50,8 @@ lib_fixups: lib_fixups_user_type = {
+@@ -50,16 +50,12 @@ lib_fixups: lib_fixups_user_type = {
  }
  
  blob_fixups: blob_fixups_user_type = {
@@ -30,70 +32,61 @@ index 57c951f..8e89fe4 100755
      'system_ext/lib64/vendor.qti.hardware.qccsyshal@1.2-halimpl.so': blob_fixup()
          .replace_needed('libprotobuf-cpp-full.so', 'libprotobuf-cpp-full-21.7.so'),
      'system_ext/priv-app/ims/ims.apk': blob_fixup()
-diff --git a/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch b/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
-index 68fe6ff..0ec35d2 100644
---- a/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
-+++ b/ims-patches/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
-@@ -1,37 +1,39 @@
--From 874d4beb5ff028c1ad33f4835d76c218bec12d66 Mon Sep 17 00:00:00 2001
--From: Erfan Abdi <erfangplus@gmail.com>
--Date: Sun, 26 Jan 2020 20:23:44 +0330
+-        .apktool_patch('ims-patches'),
++        .apktool_patch('ims-patches-genevn'),
+     ('vendor/bin/hw/android.hardware.security.keymint-service-qti','vendor/lib64/libqtikeymint.so',): blob_fixup()
+         .replace_needed('android.hardware.security.keymint-V1-ndk_platform.so', 'android.hardware.security.keymint-V1-ndk.so')
+         .replace_needed('android.hardware.security.secureclock-V1-ndk_platform.so','android.hardware.security.secureclock-V1-ndk.so')
+diff --git a/ims-patches-genevn/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch b/ims-patches-genevn/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
+new file mode 100644
+index 0000000..0ec35d2
+--- /dev/null
++++ b/ims-patches-genevn/0001-ImsConfigImpl-Return-0-in-getWfcMDN-in-any-case.patch
+@@ -0,0 +1,39 @@
 +From bddbb13f2bcdd17479e78ca195d3461c8f31aca7 Mon Sep 17 00:00:00 2001
 +From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
 +Date: Sat, 12 Dec 2026 14:34:48 -0500
- Subject: [PATCH 1/4] ImsConfigImpl: Return 0 in getWfcMDN in any case
- 
- ---
-- smali/org/codeaurora/ims/ImsConfigImpl.smali | 12 ------------
-- 1 file changed, 12 deletions(-)
++Subject: [PATCH 1/4] ImsConfigImpl: Return 0 in getWfcMDN in any case
++
++---
 + smali/org/codeaurora/ims/ImsConfigImpl.smali | 14 --------------
 + 1 file changed, 14 deletions(-)
- 
- diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
--index eca7e56..3a02838 100644
++
++diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
 +index fbf97b4..c5025bb 100644
- --- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
- +++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
--@@ -1361,20 +1361,8 @@
--     .locals 2
++--- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
+++++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
 +@@ -1380,22 +1380,8 @@
 +     .param p1, "subid"    # I
-  
--     .line 850
++ 
 +     .line 820
- -    const-string v0, "wfc_ims_mdn"
- -
- -    iget-object v1, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mContext:Landroid/content/Context;
- -
- -    invoke-virtual {p0, p1, v0, v1}, Lorg/codeaurora/ims/ImsConfigImpl;->getSubscriptionProperty(ILjava/lang/String;Landroid/content/Context;)Ljava/lang/String;
- -
---    move-result-object p0
++-    const-string v0, "wfc_ims_mdn"
++-
++-    iget-object v1, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mContext:Landroid/content/Context;
++-
++-    invoke-virtual {p0, p1, v0, v1}, Lorg/codeaurora/ims/ImsConfigImpl;->getSubscriptionProperty(ILjava/lang/String;Landroid/content/Context;)Ljava/lang/String;
++-
 +-    move-result-object v0
- -
---    if-nez p0, :cond_0
++-
 +-    .line 822
 +-    .local v0, "mdn":Ljava/lang/String;
 +-    if-nez v0, :cond_0
- -
---    .line 852
--     const-string p0, "0"
++-
 +     const-string v0, "0"
-  
++ 
 +-    .line 823
- -    :cond_0
--     return-object p0
++-    :cond_0
 +     return-object v0
-  .end method
-  
- -- 
--2.43.0
++ .end method
++ 
++-- 
 +2.47.3
- 
-diff --git a/ims-patches/0002-ims-remove-uses-library-for-moto-ims-ext.patch b/ims-patches/0002-ims-remove-uses-library-for-moto-ims-ext.patch
++
+diff --git a/ims-patches-genevn/0002-ims-remove-uses-library-for-moto-ims-ext.patch b/ims-patches-genevn/0002-ims-remove-uses-library-for-moto-ims-ext.patch
 new file mode 100644
 index 0000000..004f5ca
 --- /dev/null
-+++ b/ims-patches/0002-ims-remove-uses-library-for-moto-ims-ext.patch
++++ b/ims-patches-genevn/0002-ims-remove-uses-library-for-moto-ims-ext.patch
 @@ -0,0 +1,24 @@
 +From efeee7531fbcfc513c49f1d970ee6711603b6206 Mon Sep 17 00:00:00 2001
 +From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
@@ -119,258 +112,172 @@ index 0000000..004f5ca
 +-- 
 +2.47.3
 +
-diff --git a/ims-patches/0002-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch b/ims-patches/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
-similarity index 58%
-rename from ims-patches/0002-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
-rename to ims-patches/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
-index 56c1736..538f2d8 100644
---- a/ims-patches/0002-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
-+++ b/ims-patches/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
-@@ -1,29 +1,33 @@
--From bd99373bfcab465093de2afccbfbb4e7c7a9dac5 Mon Sep 17 00:00:00 2001
--From: Vachounet <vachounet@live.fr>
--Date: Wed, 27 Jan 2021 23:28:48 +0100
--Subject: [PATCH 2/4] ImsConfigImpl: don't call setSubscriptionProperty for 
-- wfc_ims_mdn
+diff --git a/ims-patches-genevn/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch b/ims-patches-genevn/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
+new file mode 100644
+index 0000000..538f2d8
+--- /dev/null
++++ b/ims-patches-genevn/0003-ImsConfigImpl-don-t-call-setSubscriptionProperty-for.patch
+@@ -0,0 +1,94 @@
 +From 6651b1cd23f1ad1f139608f9c58846848dc109e2 Mon Sep 17 00:00:00 2001
 +From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
 +Date: Sat, 12 Dec 2026 14:35:03 -0500
 +Subject: [PATCH 3/4] ImsConfigImpl: don't call setSubscriptionProperty for
 + WIFI_MDN
- 
- ---
-- smali/org/codeaurora/ims/ImsConfigImpl.smali | 55 +-------------------
-- 1 file changed, 2 insertions(+), 53 deletions(-)
++
++---
 + smali/org/codeaurora/ims/ImsConfigImpl.smali | 70 --------------------
 + 1 file changed, 70 deletions(-)
- 
- diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
--index 671d92b..72ae3c6 100644
++
++diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
 +index c5025bb..2ac40b0 100644
- --- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
- +++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
--@@ -2702,59 +2702,6 @@
--     return v1
++--- a/smali/org/codeaurora/ims/ImsConfigImpl.smali
+++++ b/smali/org/codeaurora/ims/ImsConfigImpl.smali
 +@@ -2978,76 +2978,6 @@
-  
++ 
 +     .line 761
-      :cond_2
- -    if-ne p1, v2, :cond_3
- -
---    .line 792
++     :cond_2
++-    if-ne p1, v2, :cond_3
++-
 +-    .line 762
- -    new-instance v0, Ljava/lang/StringBuilder;
- -
++-    new-instance v0, Ljava/lang/StringBuilder;
++-
 +-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
 +-
- -    const-string v1, "setProvisionedStringValue WIFI_MDN set db value="
- -
---    invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
++-    const-string v1, "setProvisionedStringValue WIFI_MDN set db value="
++-
 +-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 +-
 +-    move-result-object v0
- -
- -    invoke-static {p2}, Lcom/qualcomm/ims/utils/Log;->pii(Ljava/lang/Object;)Ljava/lang/String;
- -
-@@ -31,13 +35,15 @@ index 671d92b..72ae3c6 100644
- -
- -    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
- -
++-
++-    invoke-static {p2}, Lcom/qualcomm/ims/utils/Log;->pii(Ljava/lang/Object;)Ljava/lang/String;
++-
++-    move-result-object v1
++-
++-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++-
 +-    move-result-object v0
 +-
- -    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
- -
- -    move-result-object v0
- -
- -    invoke-static {p0, v0}, Lcom/qualcomm/ims/utils/Log;->i(Ljava/lang/Object;Ljava/lang/String;)V
- -
---    .line 796
++-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++-
++-    move-result-object v0
++-
++-    invoke-static {p0, v0}, Lcom/qualcomm/ims/utils/Log;->i(Ljava/lang/Object;Ljava/lang/String;)V
++-
 +-    .line 766
- -    :try_start_0
- -    iget v0, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mSubId:I
- -
-@@ -47,31 +53,42 @@ index 671d92b..72ae3c6 100644
- -    :try_end_0
- -    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
- -
++-    :try_start_0
++-    iget v0, p0, Lorg/codeaurora/ims/ImsConfigImpl;->mSubId:I
++-
++-    const-string v1, "wfc_ims_mdn"
++-
++-    invoke-static {v0, v1, p2}, Landroid/telephony/SubscriptionManager;->setSubscriptionProperty(ILjava/lang/String;Ljava/lang/String;)V
++-    :try_end_0
++-    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
++-
 +-    .line 770
- -    goto :goto_1
- -
++-    goto :goto_1
++-
 +-    .line 768
- -    :catch_0
- -    move-exception v0
- -
---    .line 799
++-    :catch_0
++-    move-exception v0
++-
 +-    .line 769
 +-    .local v0, "e":Ljava/lang/Exception;
- -    new-instance v1, Ljava/lang/StringBuilder;
- -
++-    new-instance v1, Ljava/lang/StringBuilder;
++-
 +-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
 +-
- -    const-string v2, "setSubscriptionProperty fail, e="
- -
---    invoke-direct {v1, v2}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
++-    const-string v2, "setSubscriptionProperty fail, e="
++-
 +-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 +-
 +-    move-result-object v1
- -
- -    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
- -
++-
++-    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
++-
 +-    move-result-object v1
 +-
- -    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
- -
---    move-result-object v0
++-    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++-
 +-    move-result-object v1
- -
---    invoke-static {p0, v0}, Lcom/qualcomm/ims/utils/Log;->e(Ljava/lang/Object;Ljava/lang/String;)V
++-
 +-    invoke-static {p0, v1}, Lcom/qualcomm/ims/utils/Log;->e(Ljava/lang/Object;Ljava/lang/String;)V
- -
++-
 +-    .line 774
 +-    .end local v0    # "e":Ljava/lang/Exception;
- -    :cond_3
- -    :goto_1
--     const/4 v5, 0x0
++-    :cond_3
++-    :goto_1
 +     const/16 v3, 0x2c
-  
--     const/4 v6, 0x0
++ 
 +     const/4 v5, 0x1
- -- 
--2.43.0
++-- 
 +2.47.3
- 
-diff --git a/ims-patches/0003-ims-remove-uses-library-for-moto-ims-ext.patch b/ims-patches/0003-ims-remove-uses-library-for-moto-ims-ext.patch
-deleted file mode 100644
-index 416badd..0000000
---- a/ims-patches/0003-ims-remove-uses-library-for-moto-ims-ext.patch
-+++ /dev/null
-@@ -1,27 +0,0 @@
--From 00bdab6152307f31fa9a1fd5b82932cb1b0e8fb0 Mon Sep 17 00:00:00 2001
--From: Andrew Hexen <SyberHexen@gmail.com>
--Date: Thu, 25 May 2023 11:51:44 -0700
--Subject: [PATCH 3/4] ims: remove uses-library for moto-ims-ext
--
--* This was added in 13 which breaks ims:
--'java.lang.ClassNotFoundException org/codeaurora/ims/utils/QtiCarrierConfigHelper/ImsService.java'
--
--Signed-off-by: Andrew Hexen <SyberHexen@gmail.com>
-----
-- AndroidManifest.xml | 3 +--
-- 1 file changed, 1 insertion(+), 2 deletions(-)
--
--diff --git a/AndroidManifest.xml b/AndroidManifest.xml
--index 780481a..f142838 100644
----- a/AndroidManifest.xml
--+++ b/AndroidManifest.xml
--@@ -57,6 +57,5 @@
--         <uses-library android:name="qti-telephony-utils"/>
--         <uses-library android:name="ims-ext-common"/>
--         <uses-library android:name="moto-telephony"/>
---        <uses-library android:name="moto-ims-ext"/>
--     </application>
-- </manifest>
---- 
--2.43.0
--
-diff --git a/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch b/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
-index e1962c7..91acf29 100644
---- a/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
-+++ b/ims-patches/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
-@@ -1,81 +1,126 @@
--From 579b51255c5f03f1b6c384cb74affd1c260bcf7a Mon Sep 17 00:00:00 2001
--From: SGCMarkus <markusornik@gmail.com>
--Date: Wed, 21 Feb 2024 19:18:49 +0100
++
+diff --git a/ims-patches-genevn/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch b/ims-patches-genevn/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
+new file mode 100644
+index 0000000..91acf29
+--- /dev/null
++++ b/ims-patches-genevn/0004-ims-globally-set-RECEIVER_EXPORTED-for-registerRecei.patch
+@@ -0,0 +1,156 @@
 +From b54ff372847f8336bda34ed922652428354ddd32 Mon Sep 17 00:00:00 2001
 +From: anti-ghostsec <338220311+anti-ghostsec@users.noreply.github.com>
 +Date: Sat, 12 Dec 2026 14:35:24 -0500
- Subject: [PATCH 4/4] ims: globally set RECEIVER_EXPORTED for registerReceiver
- 
--E AndroidRuntime: FATAL EXCEPTION: main
--E AndroidRuntime: Process: org.codeaurora.ims, PID: 3692
--E AndroidRuntime: java.lang.RuntimeException: Unable to create service org.codeaurora.ims.ImsService: java.lang.SecurityException: org.codeaurora.ims: One of RECEIVER_EXPORTED or RECEIVER_NOT_EXPORTED should be specified when a receiver isn't being registered exclusively for system broadcasts
--
--Co-authored-by: Cosmin Tanislav <demonsingur@gmail.com>
- ---
-- smali/com/qualcomm/ims/vt/LowBatteryHandler.smali  | 6 ++++--
-- smali/org/codeaurora/ims/ImsCallModification.smali | 6 ++++--
-- smali/org/codeaurora/ims/ImsSubController.smali    | 6 ++++--
-- 3 files changed, 12 insertions(+), 6 deletions(-)
++Subject: [PATCH 4/4] ims: globally set RECEIVER_EXPORTED for registerReceiver
++
++---
 + smali/com/qualcomm/ims/vt/LowBatteryHandler.smali  |  6 ++++--
 + smali/org/codeaurora/ims/ImsCallModification.smali |  6 ++++--
 + smali/org/codeaurora/ims/ImsConfigImpl.smali       |  6 ++++--
 + smali/org/codeaurora/ims/ImsServiceSub.smali       |  6 ++++--
 + smali/org/codeaurora/ims/ImsSubController.smali    | 12 ++++++++----
 + 5 files changed, 24 insertions(+), 12 deletions(-)
- 
- diff --git a/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali b/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
--index 1b5620a..4c01e39 100644
++
++diff --git a/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali b/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
 +index d69a656..6a7e841 100644
- --- a/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
- +++ b/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
--@@ -96,7 +96,7 @@
++--- a/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
+++++ b/smali/com/qualcomm/ims/vt/LowBatteryHandler.smali
 +@@ -101,7 +101,7 @@
-  .end method
-  
-  .method private constructor <init>(Ljava/util/List;Landroid/content/Context;)V
---    .locals 1
--+    .locals 2
++ .end method
++ 
++ .method private constructor <init>(Ljava/util/List;Landroid/content/Context;)V
 +-    .locals 3
 ++    .locals 4
 +     .param p2, "context"    # Landroid/content/Context;
-      .annotation system Ldalvik/annotation/Signature;
-          value = {
--             "(",
--@@ -143,7 +143,9 @@
++     .annotation system Ldalvik/annotation/Signature;
++         value = {
 +@@ -150,7 +150,9 @@
-  
--     invoke-direct {p0, p1}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
++ 
 +     invoke-direct {v1, v2}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
-  
---    invoke-virtual {p2, v0, p0}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
--+    const/4 v1, 0x2
++ 
 +-    invoke-virtual {p2, v0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
 ++    const/4 v3, 0x2
- +
--+    invoke-virtual {p2, v0, p0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+++
 ++    invoke-virtual {p2, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
-  
++ 
 +     .line 49
-      return-void
-- .end method
- diff --git a/smali/org/codeaurora/ims/ImsCallModification.smali b/smali/org/codeaurora/ims/ImsCallModification.smali
--index 128f82c..efee0fe 100644
++     return-void
++diff --git a/smali/org/codeaurora/ims/ImsCallModification.smali b/smali/org/codeaurora/ims/ImsCallModification.smali
 +index ac82ffe..72a8dc3 100644
- --- a/smali/org/codeaurora/ims/ImsCallModification.smali
- +++ b/smali/org/codeaurora/ims/ImsCallModification.smali
--@@ -175,7 +175,7 @@
++--- a/smali/org/codeaurora/ims/ImsCallModification.smali
+++++ b/smali/org/codeaurora/ims/ImsCallModification.smali
 +@@ -179,7 +179,7 @@
-  .end method
-  
-  .method public constructor <init>(Lorg/codeaurora/ims/ImsCallSessionImpl;Landroid/content/Context;Lorg/codeaurora/ims/ImsSenderRxr;Landroid/os/Looper;)V
- -    .locals 3
- +    .locals 4
-- 
--     .line 129
--     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
--@@ -285,7 +285,9 @@
++ .end method
++ 
++ .method public constructor <init>(Lorg/codeaurora/ims/ImsCallSessionImpl;Landroid/content/Context;Lorg/codeaurora/ims/ImsSenderRxr;Landroid/os/Looper;)V
++-    .locals 3
+++    .locals 4
 +     .param p1, "imsCallSessionImpl"    # Lorg/codeaurora/ims/ImsCallSessionImpl;
 +     .param p2, "context"    # Landroid/content/Context;
 +     .param p3, "senderRxr"    # Lorg/codeaurora/ims/ImsSenderRxr;
 +@@ -300,7 +300,9 @@
-      .line 140
--     iget-object p2, p0, Lorg/codeaurora/ims/ImsCallModification;->mContext:Landroid/content/Context;
++     .line 140
 +     iget-object v2, p0, Lorg/codeaurora/ims/ImsCallModification;->mContext:Landroid/content/Context;
-  
---    invoke-virtual {p2, v0, p1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
--+    const/4 v1, 0x2
++ 
 +-    invoke-virtual {v2, v0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
 ++    const/4 v3, 0x2
- +
--+    invoke-virtual {p2, v0, p1, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+++
 ++    invoke-virtual {v2, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
-  
-      .line 141
--     const-string p1, "Registering car mode receiver"
++ 
++     .line 141
 +     const-string v0, "Registering car mode receiver"
 +diff --git a/smali/org/codeaurora/ims/ImsConfigImpl.smali b/smali/org/codeaurora/ims/ImsConfigImpl.smali
 +index 2ac40b0..13a0d9a 100644
@@ -420,36 +327,30 @@ index e1962c7..91acf29 100644
 + 
 +     .line 312
 +     iget-object v2, p0, Lorg/codeaurora/ims/ImsServiceSub;->mImsServiceStateReceiver:Lorg/codeaurora/ims/ImsServiceStateReceiver;
- diff --git a/smali/org/codeaurora/ims/ImsSubController.smali b/smali/org/codeaurora/ims/ImsSubController.smali
--index f237166..974f67f 100644
++diff --git a/smali/org/codeaurora/ims/ImsSubController.smali b/smali/org/codeaurora/ims/ImsSubController.smali
 +index 3f21add..1cbc3a2 100644
- --- a/smali/org/codeaurora/ims/ImsSubController.smali
- +++ b/smali/org/codeaurora/ims/ImsSubController.smali
--@@ -304,7 +304,7 @@
++--- a/smali/org/codeaurora/ims/ImsSubController.smali
+++++ b/smali/org/codeaurora/ims/ImsSubController.smali
 +@@ -301,7 +301,7 @@
-  .end method
-  
-  .method public constructor <init>(Landroid/content/Context;Ljava/util/List;Ljava/util/List;Landroid/os/Looper;)V
- -    .locals 3
--+    .locals 5
++ .end method
++ 
++ .method public constructor <init>(Landroid/content/Context;Ljava/util/List;Ljava/util/List;Landroid/os/Looper;)V
++-    .locals 3
 ++    .locals 4
 +     .param p1, "context"    # Landroid/content/Context;
 +     .param p4, "looper"    # Landroid/os/Looper;
-      .annotation system Ldalvik/annotation/Signature;
--         value = {
--             "(",
--@@ -409,7 +409,9 @@
++     .annotation system Ldalvik/annotation/Signature;
 +@@ -416,7 +416,9 @@
-  
-      invoke-direct {v1, v2}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
-  
-@@ -84,7 +129,28 @@ index f237166..974f67f 100644
- +
- +    invoke-virtual {p1, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
-  
--     .line 210
++ 
++     invoke-direct {v1, v2}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
++ 
++-    invoke-virtual {p1, v0, v1}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+++    const/4 v3, 0x2
+++
+++    invoke-virtual {p1, v0, v1, v3}, Landroid/content/Context;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
++ 
 +     .line 217
-      iput-object p2, p0, Lorg/codeaurora/ims/ImsSubController;->mSenderRxrs:Ljava/util/List;
++     iput-object p2, p0, Lorg/codeaurora/ims/ImsSubController;->mSenderRxrs:Ljava/util/List;
 +@@ -1035,7 +1037,7 @@
 + .end method
 + 
@@ -470,8 +371,7 @@ index e1962c7..91acf29 100644
 + 
 +     .line 752
 +     iput-boolean v3, p0, Lorg/codeaurora/ims/ImsSubController;->mIsReceiverRegistered:Z
- -- 
--2.43.0
++-- 
 +2.47.3
 +
 diff --git a/proprietary-files.txt b/proprietary-files.txt
