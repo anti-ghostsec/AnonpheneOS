@@ -66,6 +66,24 @@ if [[ -f "$here/devices/$target/local_manifest.xml" ]]; then
 fi
 repo sync -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
 
+# Folders of shared repos that a phone's build skips (devices/<codename>/skip-dirs, one path
+# per line): Soong ignores a folder holding a .find-ignore file. Markers from other phones'
+# lists are cleared first.
+for list in "$here"/devices/*/skip-dirs; do
+    [[ -f $list ]] || continue
+    while read -r d; do
+        [[ -z $d || $d == \#* ]] && continue
+        [[ -f "$d/.find-ignore" ]] && rm -- "$d/.find-ignore"
+    done < "$list"
+done
+if [[ -f "$here/devices/$target/skip-dirs" ]]; then
+    while read -r d; do
+        [[ -z $d || $d == \#* ]] && continue
+        [[ -d $d ]] || { echo "build.sh: skip-dirs: $d isn't in the tree" >&2; exit 1; }
+        : > "$d/.find-ignore"
+    done < "$here/devices/$target/skip-dirs"
+fi
+
 # The built-in apps (Wisp, Files, Inkwell, PawKey, Enclave): pinned releases, each checked
 # against its SHA-256 and signing certificate before it's used.
 APKSIGNER_JAR="$src/prebuilts/sdk/tools/linux/lib/apksigner.jar" \

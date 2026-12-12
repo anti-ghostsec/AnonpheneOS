@@ -1,8 +1,12 @@
 # Port plan: Moto G Stylus 5G (2023), genevn
 
 **Status (2026-12-12):** the kernel is AnonpheneOS's own and hardened
-([KERNEL.md](KERNEL.md)); the build is wired up (below) but hasn't run yet, and nothing has been
-flashed.
+([KERNEL.md](KERNEL.md)) and builds in full: full LTO, CFI, 384 signed modules, merged device
+trees. The Android side configures: product and board config pass, and Soong resolves every
+open-source module. What stops it now is the phone's proprietary files (the first: the radio
+database lists in `vendor/motorola/sm7435-common`), which come from the stock firmware
+(U1TGNS34.42-86-2-38) and get extracted with the device tree's `extract-files.py`. Nothing has
+been flashed.
 
 ## How the build is wired
 
@@ -19,9 +23,15 @@ flashed.
   the kernel headers, into `vendor/anonphene-kernel/`.
 - `scripts/build.sh genevn <tag>`: all of the above, after the proprietary files are extracted
   from the stock firmware.
+- `devices/genevn/skip-dirs`: folders of shared repos the build skips. genevn uses only
+  `power-libperfmgr` from `hardware/google/pixel`, and QSPA comes from the stock files.
+- Build-system hooks in `scripts/apply.py`, each a small port of what LineageOS's build adds:
+  `PRODUCT_PACKAGES_REMOVE`, Soong namespaces settable by board config, exported namespaces
+  visible from the root namespace (Wi-Fi's driver library), `export_cflags`; plus the `mkdir`
+  module type in `vendor/anonphene/build/soong`.
 
-Not done yet: running it (`m nothing`, then the full build), finding what GrapheneOS's stricter
-build and policy reject. The board layer drops the device tree's `printk.devkmsg=on` and 1 MB
+Not done yet: extracting the proprietary files, then the full build, and finding what
+GrapheneOS's stricter build and SELinux policy reject. The board layer drops the device tree's `printk.devkmsg=on` and 1 MB
 kernel log buffer.
 
 ---

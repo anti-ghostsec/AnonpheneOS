@@ -337,6 +337,10 @@ FILES = {
     "build/make/core/product_config.mk": (
         "$(call strip-product-vars)\n"
         "PRODUCT_PACKAGES := $(sort $(PRODUCT_PACKAGES))\n"),
+    "build/soong/android/namespace.go": (
+        "func (r *NameResolver) addNamespace(namespace *Namespace) (err error) {\n"
+        "\tr.sortedNamespaces.add(namespace)\n"
+        "}\n"),
     "build/soong/cc/library.go": (
         "type FlagExporterProperties struct {\n"
         "\tExport_system_include_dirs []string `android:\"arch_variant,variant_prepend\"`\n"
@@ -429,6 +433,8 @@ class Apply(unittest.TestCase):
                           (t / "build/make/core/product.mk").read_text())
             self.assertIn("_readonly_late_variables += PRODUCT_CFI_INCLUDE_PATHS PRODUCT_SOONG_NAMESPACES\n\n"
                           "_readonly_early_variables", (t / "build/make/core/product.mk").read_text())
+            self.assertIn("if namespace.exportToKati {\n\t\tr.rootNamespace.visibleNamespaces = append(",
+                          (t / "build/soong/android/namespace.go").read_text())
             lib = (t / "build/soong/cc/library.go").read_text()
             self.assertIn("Export_cflags proptools.Configurable[[]string]", lib)
             self.assertIn("library.exportIncludes(ctx)\n\tlibrary.exportExtraFlags(ctx)", lib)

@@ -941,6 +941,25 @@ def hook_soong_export_cflags(tree):
     return {p: s}
 
 
+def hook_soong_namespaces(tree):
+    """build/soong: modules outside any namespace also see the namespaces a product exports
+    (PRODUCT_SOONG_NAMESPACES), so wpa_supplicant and hostapd find Qualcomm's Wi-Fi driver
+    library. From LineageOS's build/soong (7ffb2695caa1, Apache-2.0)."""
+    p = tree / "build/soong/android/namespace.go"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: exported namespaces" in s:
+        return {}
+    old = "\tr.sortedNamespaces.add(namespace)\n"
+    if s.count(old) != 1:
+        raise HookError("android/namespace.go: r.sortedNamespaces.add(namespace) not found once")
+    return {p: s.replace(old, f"\t// {MARK}: exported namespaces are visible from the root namespace\n"
+                              "\tif namespace.exportToKati {\n"
+                              "\t\tr.rootNamespace.visibleNamespaces = append(r.rootNamespace.visibleNamespaces, namespace)\n"
+                              "\t}\n" + old)}
+
+
 def hook_gsi(tree):
     """The GSI is built like a Pixel's system: GrapheneOS's apps and AnonpheneOS's.
 
@@ -1069,7 +1088,7 @@ HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_sh
          hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
          hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir, hook_gsi,
          hook_flags_without_kernel_support, hook_packages_remove, hook_board,
-         hook_soong_export_cflags]
+         hook_soong_export_cflags, hook_soong_namespaces]
 
 
 OURS = ".anonphene-copy"
