@@ -6,15 +6,7 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
     <path android:fillColor="#1d2125" android:pathData="M4,256 a252,252 0 1,0 504,0 a252,252 0 1,0 -504,0 Z"/>
-    <path android:pathData="M94,300 a162,162 0 1,0 324,0 a162,162 0 1,0 -324,0 Z"
-        android:fillColor="#56616c"
-        android:strokeColor="#15181b"
-        android:strokeWidth="7"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round"/>
-    <path android:pathData="M256,138 A162,162 0 0,1 256,462 Z"
-        android:fillColor="#4b5560"/>
-    <group android:pivotX="256" android:pivotY="208" android:scaleX="1.14" android:scaleY="1.14" android:translateY="42">
+    <group android:pivotX="256" android:pivotY="208" android:scaleX="1.14" android:scaleY="1.14" android:translateY="48">
     <path android:pathData="M146,236 L118,52 L222,150 Z"
         android:fillColor="#3c444c"
         android:strokeColor="#15181b"

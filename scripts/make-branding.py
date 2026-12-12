@@ -31,14 +31,11 @@ LINE = "#15181b"
 GLOW = "#2ef08c"
 
 # (kind, points or circle, fill, outlined). Drawn in order; outlined shapes get the dark edge.
-# A Doberman's head on a round slate disc, in the same build as Whisker's cat: black-and-tan
+# A Doberman's head, in the same build as Whisker's cat: black-and-tan
 # coat, cropped upright ears, a short cute muzzle, a keyhole on the forehead and glowing eyes.
 TAN_D, TAN_L = "#bc5a32", "#d26a3f"      # tan markings, shadow and light side
 COAT_D, COAT_L = "#3c444c", "#4a535c"    # black coat, as dark slate
 BODY = [
-    # the round backing, like the cat's
-    ("circle", (256, 300, 162), "#56616c", True),
-    ("halfdisc", (256, 300, 162), "#4b5560", False),
     # cropped ears: slate outside, tan inside
     ("polygon", "146,236 118,52 222,150", COAT_D, True),
     ("polygon", "156,196 130,92 198,152", TAN_D, True),
@@ -67,7 +64,7 @@ BODY = [
     ("polyline", "256,302 256,316", None, True),
     ("polyline", "238,314 247,324 256,316 265,324 274,314", None, True),
 ]
-BACKING, HEAD = BODY[:2], BODY[2:]
+BACKING, HEAD = [], BODY
 # The parts that glow: the eyes.
 GLOWING = [
     ("polygon", "172,212 228,220 216,242 186,238", GLOW, False),
@@ -80,7 +77,7 @@ TAG_KEYHOLE = []
 # scaled by HEAD_SCALE about HEAD_PIVOT, then moved so the pivot lands on HEAD_CENTRE.
 HEAD_SCALE = 1.14
 HEAD_PIVOT = (256, 208)
-HEAD_CENTRE = (256, 250)
+HEAD_CENTRE = (256, 256)
 HEAD_SVG = (f"translate({HEAD_CENTRE[0]},{HEAD_CENTRE[1]}) scale({HEAD_SCALE}) "
             f"translate({-HEAD_PIVOT[0]},{-HEAD_PIVOT[1]})")
 
