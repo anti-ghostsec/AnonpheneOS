@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Moto G Stylus 5G (2023), genevn: the sources AnonpheneOS's port starts from, each pinned to
+     an exact commit. LineageOS's trees, until each is forked into anti-ghostsec and owned there
+     (docs/design/PORT-GENEVN.md). Copied to .repo/local_manifests/ by the build. -->
+<manifest>
+  <remote name="lineage" fetch="https://github.com/LineageOS/" />
+
+  <project name="android_device_motorola_genevn" path="device/motorola/genevn" remote="lineage"
+           revision="5ebcacf4ab2f68325568dedcc221bc6f72e56f88" clone-depth="1" />
+  <project name="android_device_motorola_sm7435-common" path="device/motorola/sm7435-common" remote="lineage"
+           revision="922a22ac24cf14d6017a92e5d3d3ac31a8da0f5b" clone-depth="1" />
+  <project name="android_kernel_motorola_sm7435" path="kernel/motorola/sm7435" remote="lineage"
+           revision="3b83e5ac03f35f4c660c91213ef7552b5d7cf0b7" clone-depth="1" />
+  <project name="android_kernel_motorola_sm7435-modules" path="kernel/motorola/sm7435-modules" remote="lineage"
+           revision="0faaa018358f7ea629a3856b9683cff0d39be437" clone-depth="1" />
+  <project name="android_kernel_motorola_sm7435-devicetrees" path="kernel/motorola/sm7435-devicetrees" remote="lineage"
+           revision="25e682b0cf00654dfe181c7ba6c8ca3721bea4d5" clone-depth="1" />
+  <project name="android_hardware_motorola" path="hardware/motorola" remote="lineage"
+           revision="4fcb1704f4c7fbec704a16386c6f4dfc7c1583fa" clone-depth="1" />
+</manifest>
