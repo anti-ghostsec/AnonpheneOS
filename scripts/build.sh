@@ -49,7 +49,9 @@ repo init -u https://github.com/GrapheneOS/platform_manifest.git -b "refs/tags/$
 # The manifest must be exactly the tag, signed by GrapheneOS, before any code is synced.
 (
     cd .repo/manifests
-    git verify-tag "$tag"
+    # GrapheneOS signs its tags with SSH keys; theirs, from grapheneos.org/allowed_signers, is
+    # pinned in config/grapheneos-allowed-signers.
+    git -c gpg.ssh.allowedSignersFile="$here/config/grapheneos-allowed-signers" verify-tag "$tag"
     [[ $(git rev-parse HEAD) == $(git rev-parse "refs/tags/$tag^{commit}") ]] \
         || { echo "build.sh: the manifest isn't at $tag" >&2; exit 1; }
 )
