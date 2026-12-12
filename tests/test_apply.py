@@ -287,6 +287,35 @@ FILES = {
         "        return null;\n"
         "    }\n"
         "}\n"),
+    "device/generic/common/gsi_product.mk": (
+        "$(call inherit-product, $(SRC_TARGET_DIR)/product/media_product.mk)\n"
+        "PRODUCT_PACKAGES += \\\n"
+        "    Browser2 \\\n"
+        "    Camera2 \\\n"
+        "    Dialer \\\n"
+        "    messaging \\\n"
+        "    frameworks-base-overlays \\\n"),
+    "device/generic/common/gsi_arm64.mk": (
+        "PRODUCT_NAME := gsi_arm64\n"
+        "PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := android_gsi\n"
+        "USE_SOONG_DEFINED_SYSTEM_IMAGE := true\n"),
+    "build/make/target/product/gsi/Android.bp": (
+        "android_filesystem_defaults {\n"
+        "    deps: [\n"
+        "        \"Browser2\",\n"
+        "        \"Camera2\",\n"
+        "        \"Dialer\",\n"
+        "        \"messaging\",\n"
+        "        \"QuickSearchBox\", // handheld\n"
+        "    ],\n"
+        "}\n"),
+    "build/make/target/product/generic/Android.bp": (
+        "android_filesystem_defaults {\n"
+        "    deps: [\n"
+        "        \"webview\",\n"
+        "        \"preinstalled-packages-media-product.xml\",\n"
+        "    ],\n"
+        "}\n"),
 }
 
 
@@ -360,6 +389,16 @@ class Apply(unittest.TestCase):
             # Checked after the VPN-owner check, before the uid is returned.
             self.assertLess(cs.index("getOwnerUid() != mDeps.getCallingUid()"), cs.index("getUserHandleForUid(uid)"))
             self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
+            gsi = (t / "device/generic/common/gsi_product.mk").read_text()
+            self.assertIn("product/aosp_product.mk)", gsi)
+            for app in ("Browser2", "Camera2", "messaging", "media_product"):
+                self.assertNotIn(app, gsi)
+            self.assertIn("Dialer", gsi)
+            self.assertIn("# USE_SOONG_DEFINED_SYSTEM_IMAGE := true", (t / "device/generic/common/gsi_arm64.mk").read_text())
+            bp = (t / "build/make/target/product/gsi/Android.bp").read_text()
+            self.assertEqual([x for x in ("Browser2", "Camera2", "messaging", "QuickSearchBox") if x in bp], [])
+            self.assertIn('"Dialer"', bp)
+            self.assertNotIn('"webview"', (t / "build/make/target/product/generic/Android.bp").read_text())
             last = (t / "packages/apps/DocumentsUI/src/com/android/documentsui/picker/LastAccessedStorage.java").read_text()
             self.assertEqual(last.count('if ("app.anonphene.securefolder".equals(packageName)) return;'), 2)
             self.assertLess(last.index("String packageName ="), last.index('"app.anonphene.securefolder"'))

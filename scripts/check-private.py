@@ -25,6 +25,9 @@ PATTERNS = {
 }
 # Version numbers and similar that look like addresses but aren't.
 ALLOW_IP = {"0.0.0.0", "255.255.255.255"}
+# Public project addresses that must appear as they are: GrapheneOS signs its release tags as
+# this one (config/grapheneos-allowed-signers).
+ALLOW_EMAIL = {"contact@grapheneos.org"}
 
 
 def files_to_check(args):
@@ -56,6 +59,8 @@ def check(paths, words):
         for name, rx in PATTERNS.items():
             for m in rx.finditer(text):
                 if name == "IPv4" and (m.group(0) in ALLOW_IP or any(int(x) > 255 for x in m.group(0).split("."))):
+                    continue
+                if name == "e-mail" and m.group(0) in ALLOW_EMAIL:
                     continue
                 line = text.count("\n", 0, m.start()) + 1
                 hits.append(f"{p}:{line}: {name}")

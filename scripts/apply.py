@@ -816,6 +816,62 @@ def hook_setupwizard_icon(tree):
     return {} if p.read_text() == new else {p: new}
 
 
+# AOSP apps that GrapheneOS's tree doesn't have (it ships Vanadium, its own Camera and Messaging).
+# AOSP's Soong image lists still name them, and Soong refuses a tree with an undefined name in any
+# list, whichever product is built.
+GSI_MISSING_APPS = ("Browser2", "Camera2", "messaging", "QuickSearchBox", "webview")
+_BP_DEP = re.compile(r'^[ \t]*"(' + "|".join(GSI_MISSING_APPS) + r')",[^\n]*\n', re.M)
+
+
+def hook_gsi(tree):
+    """The GSI is built like a Pixel's system: GrapheneOS's apps and AnonpheneOS's.
+
+    - gsi_product.mk takes aosp_product.mk (handheld_product with AnonpheneOS, telephony,
+      Messaging) in place of AOSP's Browser2/Camera2/messaging, which GrapheneOS doesn't have.
+    - gsi_arm64.mk builds its system image from those product lists (Make), not from AOSP's fixed
+      Soong list (android_gsi), which would leave out everything GrapheneOS and AnonpheneOS add.
+    - The Soong lists lose the names GrapheneOS doesn't define.
+    """
+    out = {}
+    common = tree / "device/generic/common"
+    bps = [tree / "build/make/target/product/gsi/Android.bp",
+           tree / "build/make/target/product/generic/Android.bp"]
+    for p in [common / "gsi_product.mk", common / "gsi_arm64.mk"] + bps:
+        if not p.exists():
+            raise HookError(f"missing {p.relative_to(tree)}")
+
+    p = common / "gsi_product.mk"
+    s = p.read_text()
+    if MARK not in s:
+        old = "$(call inherit-product, $(SRC_TARGET_DIR)/product/media_product.mk)\n"
+        if s.count(old) != 1:
+            raise HookError("gsi_product.mk: media_product.mk inherit not found once")
+        s = s.replace(old, f"# {MARK}: GrapheneOS's apps and AnonpheneOS, as on a Pixel\n"
+                           "$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)\n")
+        for app in ("Browser2", "Camera2", "messaging"):
+            line = re.compile(r"^[ \t]+" + app + r" \\\n", re.M)
+            if len(line.findall(s)) != 1:
+                raise HookError(f"gsi_product.mk: {app} not listed once")
+            s = line.sub("", s)
+        out[p] = s
+
+    p = common / "gsi_arm64.mk"
+    s = p.read_text()
+    if MARK not in s:
+        for line in ("PRODUCT_SOONG_DEFINED_SYSTEM_IMAGE := android_gsi\n",
+                     "USE_SOONG_DEFINED_SYSTEM_IMAGE := true\n"):
+            if s.count(line) != 1:
+                raise HookError(f"gsi_arm64.mk: {line.strip()!r} not found once")
+            s = s.replace(line, f"# {MARK}: system image from the product lists\n# " + line)
+        out[p] = s
+
+    for p in bps:
+        s = p.read_text()
+        if _BP_DEP.search(s):
+            out[p] = _BP_DEP.sub("", s)
+    return out
+
+
 # Settings choices that name a server or proxy run by GrapheneOS. They aren't renamed to
 # AnonpheneOS: that would say the phone talks to AnonpheneOS when it doesn't. docs/DETAILS.md
 # says who runs them.
@@ -893,7 +949,7 @@ HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_sh
          hook_folder_gate, hook_launcher, hook_phone_number, hook_phone_blank, hook_mobile_data,
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
          hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
-         hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir]
+         hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir, hook_gsi]
 
 
 OURS = ".anonphene-copy"
