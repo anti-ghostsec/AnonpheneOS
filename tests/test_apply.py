@@ -325,6 +325,18 @@ FILES = {
         "\t\t\tgoto err;\n"
         "\t}\n"
         "}\n"),
+    "build/make/core/product.mk": (
+        "_product_list_vars += PRODUCT_HOST_PACKAGES\n"
+        "_product_list_vars += PRODUCT_PACKAGES\n"
+        "_product_list_vars += PRODUCT_PACKAGES_DEBUG\n"),
+    "build/make/core/product_config.mk": (
+        "$(call strip-product-vars)\n"
+        "PRODUCT_PACKAGES := $(sort $(PRODUCT_PACKAGES))\n"),
+    "build/make/core/board_config.mk": (
+        "ifndef RBC_PRODUCT_CONFIG\n"
+        "include $(board_config_mk)\n"
+        "else\n"
+        "endif\n"),
 }
 
 
@@ -400,6 +412,14 @@ class Apply(unittest.TestCase):
             self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
             dev = (t / "external/selinux/libselinux/src/android/android_device.c").read_text()
             self.assertIn("if (rc < 0 && errno == ENOENT)\n\t\t\trc = 0;\n\t\tif (rc < 0)\n\t\t\tgoto err;", dev)
+            self.assertIn("_product_list_vars += PRODUCT_PACKAGES_REMOVE\n",
+                          (t / "build/make/core/product.mk").read_text())
+            pc = (t / "build/make/core/product_config.mk").read_text()
+            self.assertLess(pc.index("$(filter-out $(PRODUCT_PACKAGES_REMOVE),$(PRODUCT_PACKAGES))"),
+                            pc.index("PRODUCT_PACKAGES := $(sort"))
+            self.assertIn("include $(board_config_mk)\n# ANONPHENE-HOOK: AnonpheneOS board layer\n"
+                          "-include vendor/anonphene/board/board.mk\nelse",
+                          (t / "build/make/core/board_config.mk").read_text())
             gsi = (t / "device/generic/common/gsi_product.mk").read_text()
             self.assertIn("product/aosp_product.mk)", gsi)
             for app in ("Browser2", "Camera2", "messaging", "media_product"):

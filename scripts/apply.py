@@ -855,6 +855,52 @@ GSI_MISSING_APPS = ("Browser2", "Camera2", "messaging", "QuickSearchBox", "webvi
 _BP_DEP = re.compile(r'^[ \t]*"(' + "|".join(GSI_MISSING_APPS) + r')",[^\n]*\n', re.M)
 
 
+def hook_packages_remove(tree):
+    """build/make: products can drop packages they inherit with PRODUCT_PACKAGES_REMOVE.
+
+    LineageOS's build has this and GrapheneOS's doesn't: without it, vendor/anonphene's list of
+    apps to leave out (Auditor, Gallery, Music, ...) would be silently ignored."""
+    out = {}
+    p = tree / "build/make/core/product.mk"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: PRODUCT_PACKAGES_REMOVE" not in s:
+        old = "_product_list_vars += PRODUCT_PACKAGES\n"
+        if s.count(old) != 1:
+            raise HookError("product.mk: '_product_list_vars += PRODUCT_PACKAGES' not found once")
+        out[p] = s.replace(old, old + f"# {MARK}: PRODUCT_PACKAGES_REMOVE, packages a product drops\n"
+                                      "_product_list_vars += PRODUCT_PACKAGES_REMOVE\n")
+    p = tree / "build/make/core/product_config.mk"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: PRODUCT_PACKAGES_REMOVE" not in s:
+        old = "PRODUCT_PACKAGES := $(sort $(PRODUCT_PACKAGES))\n"
+        if s.count(old) != 1:
+            raise HookError("product_config.mk: 'PRODUCT_PACKAGES := $(sort $(PRODUCT_PACKAGES))' not found once")
+        out[p] = s.replace(old, f"# {MARK}: PRODUCT_PACKAGES_REMOVE\n"
+                                "PRODUCT_PACKAGES := $(filter-out $(PRODUCT_PACKAGES_REMOVE),$(PRODUCT_PACKAGES))\n"
+                                + old)
+    return out
+
+
+def hook_board(tree):
+    """build/make: vendor/anonphene/board/board.mk runs right after a phone's BoardConfig.mk
+    (for phones built from LineageOS's trees: our kernel and Qualcomm board setup)."""
+    p = tree / "build/make/core/board_config.mk"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: AnonpheneOS board layer" in s:
+        return {}
+    old = "include $(board_config_mk)\n"
+    if s.count(old) != 1:
+        raise HookError("board_config.mk: 'include $(board_config_mk)' not found once")
+    return {p: s.replace(old, old + f"# {MARK}: AnonpheneOS board layer\n"
+                                    "-include vendor/anonphene/board/board.mk\n")}
+
+
 def hook_gsi(tree):
     """The GSI is built like a Pixel's system: GrapheneOS's apps and AnonpheneOS's.
 
@@ -982,7 +1028,7 @@ HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_sh
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
          hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
          hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir, hook_gsi,
-         hook_flags_without_kernel_support]
+         hook_flags_without_kernel_support, hook_packages_remove, hook_board]
 
 
 OURS = ".anonphene-copy"
