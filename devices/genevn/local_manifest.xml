@@ -14,7 +14,7 @@
   <!-- AnonpheneOS's hardened kernel: Motorola's 5.10 with GrapheneOS's and linux-hardened's
        hardening (docs/design/KERNEL.md). -->
   <project name="AnonpheneOS-kernel-sm7435" path="kernel/motorola/sm7435" remote="anonphene"
-           revision="24f04a31d496ff5f8bcd49884ffc5975f8721680" clone-depth="1" />
+           revision="bd44ee60320140195f6f9aee9a9a4b67833b2421" clone-depth="1" />
   <project name="android_kernel_motorola_sm7435-modules" path="kernel/motorola/sm7435-modules" remote="lineage"
            revision="0faaa018358f7ea629a3856b9683cff0d39be437" clone-depth="1" />
   <project name="android_kernel_motorola_sm7435-devicetrees" path="kernel/motorola/sm7435-devicetrees" remote="lineage"
