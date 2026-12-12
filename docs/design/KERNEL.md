@@ -44,9 +44,14 @@ Ported onto Motorola's 5.10 in our fork (each commit credits its author and name
   freed pages were wiped).
 - **Random kernel stack offset per system call:** upstream 5.13's, backported, on by default.
 
-Still to port by hand (they touch slub code Android changed): random slab canaries,
-`init_on_free`/`init_on_alloc` for slab caches with constructors, slab sanitization checks,
-writable function pointer detection, `extra_latent_entropy`. Then a full build and boot test.
+- **Random slab canaries,** ported by hand to Android's slub code in GrapheneOS's form (checked
+  inside the free hook, skipped for KFENCE objects), and the TIOCSTI restriction's missing
+  `tty_struct` field.
+
+Not ported: `init_on_free`/`init_on_alloc` for slab caches with constructors and slab
+sanitization checks (linux-hardened only, not in GrapheneOS's kernels; they'd need rewriting
+around the canary code), writable function pointer detection and `extra_latent_entropy` (GCC
+plugins; the kernel is built with Clang). Next: a full build and a boot test.
 If a build won't boot, the first suspect is linux-hardened's intra-object `FORTIFY_SOURCE`
 check catching a real overflow in a vendor driver.
 
