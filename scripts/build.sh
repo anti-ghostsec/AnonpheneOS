@@ -13,7 +13,8 @@
 #                                  stock firmware's files extracted first (see below)
 #
 # Needs a Linux PC with about 32 GB of RAM (64 GB is comfortable) and 350 GB of free
-# disk, plus the `repo` tool. Use the newest tag from GrapheneOS's releases page that
+# disk, plus the `repo` tool. It runs 4 jobs at once so the PC stays usable; set JOBS to change
+# that (more jobs also need more RAM). Use the newest tag from GrapheneOS's releases page that
 # supports your device. The build itself never uploads anything.
 set -euo pipefail
 
@@ -28,6 +29,8 @@ export ANONPHENE_RELEASE=${ANONPHENE_RELEASE:-$(date -u +%Y%m%d%H)}
 tag=${2:?GrapheneOS release tag}
 src=${3:-$HOME/anonphene-src}
 here=$(cd "$(dirname "$0")/.." && pwd)
+jobs=${JOBS:-4}
+[[ $jobs =~ ^[1-9][0-9]*$ ]] || { echo "build.sh: JOBS must be a positive number" >&2; exit 1; }
 
 mem_gb=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
 if (( mem_gb < 28 )); then
@@ -64,7 +67,7 @@ for m in .repo/local_manifests/anonphene-*.xml; do [[ -e $m ]] && rm -- "$m"; do
 if [[ -f "$here/devices/$target/local_manifest.xml" ]]; then
     cp "$here/devices/$target/local_manifest.xml" ".repo/local_manifests/anonphene-$target.xml"
 fi
-repo sync -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
+repo sync -j"$jobs" --force-sync --no-clone-bundle --no-tags
 
 # Folders of shared repos that a phone's build skips (devices/<codename>/skip-dirs, one path
 # per line): Soong ignores a folder holding a .find-ignore file. Markers from other phones'
@@ -119,7 +122,7 @@ case "$target" in
         # Target files, then re-signed with your keys: an unsigned image carries AOSP's public
         # test keys, which would let anyone sign a fake update to a system app.
         lunch gsi_arm64-cur-user
-        m target-files-package otatools-package
+        m -j"$jobs" target-files-package otatools-package
         "$here/scripts/sign-gsi.sh" "$src"
         echo
         echo "Flashing it on a phone: see docs/DEVICES.md."
@@ -143,16 +146,16 @@ case "$target" in
         # AnonpheneOS's own kernel and every driver, signed with a key made for this build alone.
         python3 "$here/scripts/build-kernel.py" "$src" device/motorola/genevn --install
         lunch anonphene_genevn-cur-user
-        m target-files-package otatools-package
+        m -j"$jobs" target-files-package otatools-package
         echo
         echo "Built. Sign it with your own genevn keys next (never the GSI's): see docs/BUILDING.md."
         ;;
     *)
         # Vendor files from Google's factory image, as GrapheneOS builds do.
         lunch "${target}-cur-user"
-        m aapt2
+        m -j"$jobs" aapt2
         adevtool generate-all -d "$target"
-        m vendorbootimage vendorkernelbootimage target-files-package
+        m -j"$jobs" vendorbootimage vendorkernelbootimage target-files-package
         echo
         echo "Built. Sign it with your own keys next: see docs/BUILDING.md."
         ;;

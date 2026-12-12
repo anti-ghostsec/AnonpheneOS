@@ -21,6 +21,8 @@ scripts/build.sh <device> <GrapheneOS release tag> [source dir]
 - `<device>` is the codename, e.g. `tokay` (Pixel 9), `komodo` (Pixel 9 Pro XL).
 - `<GrapheneOS release tag>` is the newest tag on GrapheneOS's releases page for your device.
 - The source goes to `~/anonphene-src` unless you name a folder.
+- It runs 4 jobs at once (the kernel 3) so the PC stays usable. `JOBS=8 scripts/build.sh ...`
+  runs more, if the PC has the RAM for them.
 
 It syncs GrapheneOS at that tag, checks the tag's signature, runs `scripts/apply.py`, fetches
 the vendor files from Google's factory image with `adevtool`, and builds the target files.
