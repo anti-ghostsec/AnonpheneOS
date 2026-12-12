@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Draws AnonpheneOS's logo and makes everything shown from it.
+"""Draws AnonpheneOS's logo, a Doberman, and makes everything shown from it.
 
     scripts/make-branding.py
 
-The logo is a dog drawn from the shapes below. This writes:
+The logo is drawn from the shapes below. This writes:
 - branding/anonphene-logo.svg: the logo, for the README and anywhere else;
 - vendor/anonphene/branding/bootanimation.zip: the starting screen (the logo fades in, then
-  its eyes and collar glow while the phone starts);
+  its eyes glow while the phone starts);
 - vendor/anonphene/branding/setupwizard_icon.xml: the logo as an Android vector drawable, for
   the setup wizard's welcome and finish screens.
 
@@ -31,44 +31,48 @@ LINE = "#15181b"
 GLOW = "#2ef08c"
 
 # (kind, points or circle, fill, outlined). Drawn in order; outlined shapes get the dark edge.
+# A Doberman's head on a round slate disc, in the same build as Whisker's cat: black-and-tan
+# coat, cropped upright ears, a long muzzle, a keyhole on the forehead and glowing eyes.
+TAN_D, TAN_L = "#bc5a32", "#d26a3f"      # tan markings, shadow and light side
+COAT_D, COAT_L = "#3c444c", "#4a535c"    # black coat, as dark slate
 BODY = [
-    # chest
-    ("polygon", "146,300 366,300 388,412 256,474 124,412", "#56616c", True),
-    ("polygon", "256,300 366,300 388,412 256,474", "#65717c", True),
-    # floppy ears
-    ("polygon", "196,96 118,112 84,206 104,300 150,252 158,140", "#5d6873", True),
-    ("polygon", "118,112 84,206 104,300 128,196", "#4a545e", True),
-    ("polygon", "316,96 394,112 428,206 408,300 362,252 354,140", "#6a7681", True),
-    ("polygon", "394,112 428,206 408,300 384,196", "#56616c", True),
-    # head: darker left half, lighter right half
-    ("polygon", "256,96 196,96 158,140 148,222 184,286 256,286", "#bc5a32", True),
-    ("polygon", "256,96 316,96 354,140 364,222 328,286 256,286", "#d26a3f", True),
-    # brow
-    ("polyline", "158,140 210,176 256,168 302,176 354,140", None, True),
-    # muzzle
-    ("polygon", "256,232 206,232 184,300 212,354 256,354", "#7b8792", True),
-    ("polygon", "256,232 306,232 328,300 300,354 256,354", "#8b97a2", True),
+    # the round backing, like the cat's
+    ("circle", (256, 296, 156), "#56616c", True),
+    ("halfdisc", (256, 296, 156), "#4b5560", False),
+    # cropped ears: slate outside, tan inside
+    ("polygon", "146,236 118,52 222,150", COAT_D, True),
+    ("polygon", "156,196 130,92 198,152", TAN_D, True),
+    ("polygon", "366,236 394,52 290,150", COAT_L, True),
+    ("polygon", "356,196 382,92 314,152", TAN_L, True),
+    # skull and cheeks: darker left half, lighter right half
+    ("polygon", "256,118 192,122 142,178 130,250 166,314 214,338 256,338", COAT_D, True),
+    ("polygon", "256,118 320,122 370,178 382,250 346,314 298,338 256,338", COAT_L, True),
+    # tan cheeks
+    ("polygon", "136,256 204,286 212,336 166,314", TAN_D, True),
+    ("polygon", "376,256 308,286 300,336 346,314", TAN_L, True),
+    # tan brow spots
+    ("polygon", "186,170 222,164 220,186 192,190", TAN_D, True),
+    ("polygon", "326,170 290,164 292,186 320,190", TAN_L, True),
+    # long muzzle: tan sides, dark bridge
+    ("polygon", "256,236 218,236 200,320 222,394 256,394", TAN_D, True),
+    ("polygon", "256,236 294,236 312,320 290,394 256,394", TAN_L, True),
+    ("polygon", "238,228 274,228 280,332 232,332", COAT_L, True),
     # chin
-    ("polygon", "216,354 296,354 280,386 232,386", "#c8623a", True),
+    ("polygon", "228,394 284,394 272,424 240,424", TAN_D, True),
     # keyhole
-    ("circle", (256, 140, 15), DISC, False),
-    ("polygon", "248,148 264,148 271,196 241,196", DISC, False),
+    ("circle", (256, 150, 15), "#1d2125", False),
+    ("polygon", "248,158 264,158 271,204 241,204", "#1d2125", False),
     # nose and mouth
-    ("polygon", "228,258 284,258 274,286 256,296 238,286", LINE, False),
-    ("polyline", "256,296 256,318", None, True),
-    ("polyline", "236,332 256,318 276,332", None, True),
+    ("polygon", "226,334 286,334 276,360 256,370 236,360", LINE, False),
+    ("polyline", "256,370 256,386", None, True),
+    ("polyline", "238,396 256,386 274,396", None, True),
 ]
-# The parts that glow: eyes, collar and its tag.
+# The parts that glow: the eyes.
 GLOWING = [
-    ("polygon", "184,192 234,204 222,226 194,222", GLOW, False),
-    ("polygon", "328,192 278,204 290,226 318,222", GLOW, False),
-    ("collar", "168,372 256,404 344,372", None, False),
-    ("circle", (256, 420, 15), GLOW, False),
+    ("polygon", "172,212 228,220 216,242 186,238", GLOW, False),
+    ("polygon", "340,212 284,220 296,242 326,238", GLOW, False),
 ]
-TAG_KEYHOLE = [
-    ("circle", (256, 416, 4.5), DISC, False),
-    ("polygon", "254,419 258,419 260,428 252,428", DISC, False),
-]
+TAG_KEYHOLE = []
 
 
 def svg_shape(kind, pts, fill, outlined):
@@ -76,6 +80,10 @@ def svg_shape(kind, pts, fill, outlined):
     if kind == "circle":
         x, y, r = pts
         return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"{edge}/>'
+    if kind == "halfdisc":
+        x, y, r = pts
+        return (f'<path d="M{x},{y - r} A{r},{r} 0 0,1 {x},{y + r} Z" fill="{fill}"/>'
+                f'<circle cx="{x}" cy="{y}" r="{r}" fill="none" stroke="{LINE}" stroke-width="7"/>')
     if kind == "collar":
         return (f'<polyline points="{pts}" fill="none" stroke="{GLOW}" stroke-width="9" '
                 'stroke-linecap="round" stroke-linejoin="round"/>')
@@ -104,6 +112,9 @@ def svg(disc=True, opacity=1.0, glow=5.0, glow_alpha=1.0):
 
 
 def vector_path(kind, pts):
+    if kind == "halfdisc":
+        x, y, r = pts
+        return f"M{x},{y - r} A{r},{r} 0 0,1 {x},{y + r} Z"
     if kind == "circle":
         x, y, r = pts
         return f"M{x - r},{y} a{r},{r} 0 1,0 {2 * r},0 a{r},{r} 0 1,0 {-2 * r},0 Z"
