@@ -1,6 +1,9 @@
 """scripts/apply.py on a small fake source tree."""
 
 import importlib.util
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -90,6 +93,7 @@ FILES = {
     "frameworks/base/services/core/java/com/android/server/connectivity/Vpn.java": (
         "import com.android.internal.net.VpnConfig;\n"
         "public class Vpn {\n"
+        "    private boolean isSettingsVpnLocked() { return mVpnRunner != null; }\n"
         "    protected final Context mContext;\n"
         "    @GuardedBy(\"this\") protected String mPackage;\n"
         "    private int mOwnerUID;\n"
@@ -121,6 +125,51 @@ FILES = {
         "            mVpns.delete(userId);\n"
         "    }\n"
         "}\n"),
+    "frameworks/base/services/core/java/com/android/server/pm/AppsFilterBase.java": (
+        "import android.annotation.Nullable;\n"
+        "import com.android.server.pm.pkg.PackageStateInternal;\n"
+        "public abstract class AppsFilterBase implements AppsFilterSnapshot {\n"
+        "    public boolean shouldFilterApplication(PackageDataSnapshot snapshot, int callingUid,\n"
+        "            @Nullable Object callingSetting, PackageStateInternal targetPkgSetting, int userId) {\n"
+        "        try {\n"
+        "            if (callingAppId < Process.FIRST_APPLICATION_UID) {\n"
+        "                return false;\n"
+        "            }\n"
+        "            // use cache\n"
+        "            return cached();\n"
+        "        } finally {\n"
+        "        }\n"
+        "    }\n"
+        "}\n"),
+    "frameworks/base/services/usage/java/com/android/server/usage/UsageStatsService.java": (
+        "import java.io.File;\n"
+        "public class UsageStatsService extends SystemService implements\n"
+        "        UserUsageStatsService.StatsUpdatedListener {\n"
+        "    void a(int userId) { deleteRecursively(new File(Environment.getDataSystemDeDirectory(userId), \"usagestats\")); }\n"
+        "    void b(int userId) { final File usageStatsDir = new File(Environment.getDataSystemCeDirectory(userId),\n"
+        "                \"usagestats\"); }\n"
+        "    void c(int userId) { final File usageStatsDir = new File(Environment.getDataSystemCeDirectory(userId),\n"
+        "                \"usagestats\"); }\n"
+        "    void d(int userId) {\n"
+        "        final File deDir = Environment.getDataSystemDeDirectory(userId);\n"
+        "        final File usageStatsDeDir = new File(deDir, \"usagestats\");\n"
+        "    }\n"
+        "}\n"),
+    "packages/modules/Connectivity/service/src/com/android/server/ConnectivityService.java": (
+        "import android.os.UserHandle;\n"
+        "public class ConnectivityService {\n"
+        "    public int getConnectionOwnerUid(ConnectionInfo connectionInfo) {\n"
+        "        final int uid = lookup();\n"
+        "        if (hasNetworkStackPermission()) return uid;\n"
+        "        final NetworkAgentInfo vpn = getVpnForUid(uid);\n"
+        "        if (vpn == null || !isVpnServiceVpn(vpn)\n"
+        "                || vpn.networkCapabilities.getOwnerUid() != mDeps.getCallingUid()) {\n"
+        "            return INVALID_UID;\n"
+        "        }\n"
+        "\n"
+        "        return uid;\n"
+        "    }\n"
+        "}\n"),
     "system/netd/server/FwmarkServer.cpp": (
         "#include <android-base/properties.h>\n"
         "namespace android {\n"
@@ -133,6 +182,10 @@ FILES = {
         "                fwmark.netId = mNetworkController->getDefaultNetwork();\n"
         "            }\n"
         "            fwmark.protectedFromVpn = true;\n"
+        "                fwmark.explicitlySelected = true;\n"
+        "                fwmark.protectedFromVpn =\n"
+        "                        mNetworkController->canProtect(client->getUid(), command.netId);\n"
+        "            break;\n"
         "    return client->getUid();\n"
         "}\n"
         "}  // namespace net\n"
@@ -183,7 +236,8 @@ def make_tree(d, skip=()):
 
 
 def snapshot(d):
-    return {str(p.relative_to(d)): p.read_text() for p in Path(d).rglob("*") if p.is_file()}
+    return {str(p.relative_to(d)): p.read_text() for p in Path(d).rglob("*")
+            if p.is_file() and ".git" not in p.relative_to(d).parts}
 
 
 class Apply(unittest.TestCase):
@@ -237,11 +291,36 @@ class Apply(unittest.TestCase):
             self.assertIn("mVpns.put(userId, userVpn);\n            com.android.server.connectivity.AnonVpnRoute.register(", vms)
             self.assertIn("mVpns.delete(userId);\n            com.android.server.connectivity.AnonVpnRoute.unregister(", vms)
             self.assertTrue(next(t.rglob("Vpn.java")).with_name("AnonVpnRoute.java").is_file())
+            self.assertIn("isSettingsVpnLocked() ? VpnConfig.LEGACY_VPN", vpn)
+            cs = next(t.rglob("ConnectivityService.java")).read_text()
+            # Checked after the VPN-owner check, before the uid is returned.
+            self.assertLess(cs.index("getOwnerUid() != mDeps.getCallingUid()"), cs.index("getUserHandleForUid(uid)"))
+            self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
             fw = next(t.rglob("FwmarkServer.cpp")).read_text()
-            self.assertEqual(fw.count("anonCarrierNetId(client->getUid())"), 2)
+            self.assertEqual(fw.count("anonCarrierNetId(client->getUid())"), 3)
+            # An explicit network choice by a carried folder VPN app goes through the owner's VPN.
+            sel = fw.index("anon-select-network")
+            self.assertLess(fw.index("canProtect(client->getUid(), command.netId);"), sel)
+            self.assertLess(sel, fw.index("            break;"))
+            self.assertIn("!mNetworkController->isVirtualNetwork(command.netId)", fw)
             self.assertEqual(fw.count("fwmark.netId = mNetworkController->getDefaultNetwork();"), 2)  # kept as the fallback
             self.assertLess(fw.index("static unsigned anonCarrierNetId"), fw.index("namespace net {"))
             self.assertIn("#include <android-base/strings.h>", fw)
+            af = next(t.rglob("AppsFilterBase.java")).read_text()
+            # Hidden before the cache is consulted, and only from callers that aren't system apps.
+            self.assertLess(af.index("ANON_HIDDEN_PACKAGE.equals(targetPkgSetting"), af.index("// use cache"))
+            self.assertLess(af.index("return false;\n            }\n"), af.index("ANON_HIDDEN_PACKAGE.equals"))
+            self.assertIn('ANON_HIDDEN_PACKAGE = "app.anonphene.securefolder"', af)
+            self.assertIn("return false;  // unknown caller: hidden", af)
+            us = next(t.rglob("UsageStatsService.java")).read_text()
+            # No per-user usage history left on disk; "usagestats" only in the old-history cleanup.
+            cleanup = us[us.index("private static void anonDropDiskHistory"):]
+            cleanup = cleanup[: cleanup.index("\n    }\n") + 7]
+            self.assertNotIn('"usagestats"', us.replace(cleanup, ""))
+            self.assertEqual(cleanup.count('"usagestats"'), 2)
+            self.assertEqual(us.count('anonUsageDir(userId, "ce")'), 2)
+            self.assertIn('usageStatsDeDir = anonUsageDir(userId, "de")', us)
+            self.assertIn('"/data/system/anon-usagestats"', us)
             ir = t / "packages/modules/IntentResolver/java/src"
             self.assertTrue((ir / "com/android/intentresolver/AnonShareFilter.java").is_file())
             self.assertTrue((ir / "app/anonphene/sharelist/ShareList.java").is_file())
@@ -278,6 +357,82 @@ class Apply(unittest.TestCase):
                 apply.apply(d)
             self.assertEqual(mine.read_text(), "someone else's")
             self.assertNotIn("ANONPHENE-HOOK", (Path(d) / "build/make/target/product/handheld_product.mk").read_text())
+
+    def _git_tree(self, d):
+        make_tree(d)
+        git = ["git", "-c", "user.name=test", "-c", "user.email=", "-C", d]
+        subprocess.run(git + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-qm", "synced"], check=True)
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_newer_hooks_replace_older_ones(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._git_tree(d)
+            apply.apply(d)
+            t = Path(d)
+            st = next(t.rglob("Settings.java"))
+            route = next(t.rglob("AnonVpnRoute.java"))
+            npm = next(t.rglob("NetworkPolicyManagerService.java"))
+            # As an older AnonpheneOS left them: an older hook, and a file it added.
+            st.write_text(st.read_text().replace("ANON_FOLDER_WIPE_AFTER", "ANON_OLD_KEY"))
+            route.write_text("old copy\n")
+            stale = route.with_name("AnonOldHelper.java")
+            stale.write_text("no longer used\n")
+            rec = t / apply.RECORD
+            rec.write_text(rec.read_text() + f"A {stale.relative_to(t)}\n")
+            os.utime(npm, ns=(1, 1))
+            changed = apply.apply(d)
+            self.assertIn("ANON_FOLDER_WIPE_AFTER", st.read_text())
+            self.assertNotIn("ANON_OLD_KEY", st.read_text())
+            self.assertEqual(st.read_text().count("ANONPHENE-HOOK: AnonpheneOS settings."), 1)
+            self.assertNotEqual(route.read_text(), "old copy\n")
+            self.assertFalse(stale.exists())
+            self.assertEqual(sorted(changed), sorted([str(st.relative_to(t)), str(route.relative_to(t)),
+                                                      str(stale.relative_to(t))]))
+            # An unchanged hook keeps its file as it was, timestamp too.
+            self.assertEqual(npm.stat().st_mtime_ns, 1)
+            self.assertNotIn("AnonOldHelper", rec.read_text())
+
+    def test_changed_copies_are_newer_than_the_last_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            make_tree(d)
+            apply.apply(d)
+            t = Path(d)
+            rc = t / "vendor/anonphene/init/anonphene.rc"
+            same = t / "vendor/anonphene/Android.bp"
+            os.utime(same, ns=(5, 5))
+            # As if this AnonpheneOS were older: the build output is newer than the copy...
+            rc.write_text("older rc\n")
+            os.utime(rc, ns=(5, 5))
+            stale = t / "vendor/anonphene/gone.txt"
+            stale.write_text("no longer in the repo\n")
+            apply.apply(d)
+            # ...so the new copy must be fresh, whatever the repo file's own timestamp.
+            self.assertEqual(rc.read_text(), (apply.HERE / "vendor/anonphene/init/anonphene.rc").read_text())
+            self.assertGreater(rc.stat().st_mtime_ns, 5)
+            self.assertEqual(same.stat().st_mtime_ns, 5)  # unchanged: left alone
+            self.assertFalse(stale.exists())
+
+    @unittest.skipUnless(shutil.which("git"), "needs git")
+    def test_failed_anchor_leaves_older_hooks(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._git_tree(d)
+            apply.apply(d)
+            t = Path(d)
+            st = next(t.rglob("Settings.java"))
+            st.write_text(st.read_text().replace("ANON_FOLDER_WIPE_AFTER", "ANON_OLD_KEY"))
+            # A newer sync where upstream code moved: an anchor no longer matches.
+            fw = next(t.rglob("FwmarkServer.cpp"))
+            hooked = fw.read_text()
+            fw.write_text("moved upstream\n")
+            subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=", "-C", d, "commit",
+                            "-qm", "newer sync", "--", str(fw.relative_to(t))], check=True)
+            fw.write_text(hooked)
+            before = snapshot(d)
+            with self.assertRaises(apply.HookError):
+                apply.apply(d)
+            self.assertEqual(snapshot(d), before)
 
 
 if __name__ == "__main__":

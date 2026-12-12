@@ -6,12 +6,18 @@
 It copies vendor/anonphene and the two apps into the tree, then hooks them in.
 Every change is found by looking for the code it attaches to, not by line numbers, and is
 marked with ANONPHENE-HOOK so running this again changes nothing. If upstream code moved and an
-anchor can't be found, it stops and says which one, before touching any file. Nothing is
+anchor can't be found, it stops and says which one, before hooking anything. Nothing is
 downloaded and nothing outside the given tree is written.
+
+Files hooked by an earlier run (listed in .anonphene-hooked in the tree) are first put back to
+the synced version, so a newer AnonpheneOS replaces its old hooks instead of keeping them. A
+file it no longer hooks goes back to upstream; one it added and no longer needs is removed.
 """
 
+import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -49,32 +55,37 @@ def hook_product(tree):
 
 
 SETTINGS_KEYS = '''
-        // {mark}: AnonpheneOS share list (see vendor/anonphene/lib/sharelist).
+        // {mark}: AnonpheneOS settings. Declared @hide and not @Readable, so only the system and
+        // platform-signed apps can read them: other apps can't learn which apps you blank, allow
+        // or share to, or anything about the Secure Folder.
         /** @hide */
-        @Readable
         public static final String ANON_SHARE_TARGETS = "anon_share_targets";
         /** @hide */
-        @Readable
         public static final String ANON_SHARE_HIDE_PEOPLE = "anon_share_hide_people";
         /** @hide Apps given a blank phone number, package names separated by commas. */
-        @Readable
         public static final String ANON_PHONE_NUMBER_BLANK = "anon_phone_number_blank";
         /** @hide Apps allowed to use mobile data, package names separated by commas. */
-        @Readable
         public static final String ANON_MOBILE_DATA_ALLOWED = "anon_mobile_data_allowed";
         /** @hide 1 (default): the Secure Folder goes through, and its VPN inside, this user's VPN. */
-        @Readable
         public static final String ANON_FOLDER_VIA_MAIN_VPN = "anon_folder_via_main_vpn";
+        /** @hide Secure Folder's key settings, kept in the folder profile's own settings. */
+        public static final String ANON_FOLDER_KEY_PARAMS = "anon_folder_key_params";
+        /** @hide */
+        public static final String ANON_FOLDER_KEY_PENDING = "anon_folder_key_pending";
+        /** @hide */
+        public static final String ANON_FOLDER_WRONG_TRIES = "anon_folder_wrong_tries";
+        /** @hide */
+        public static final String ANON_FOLDER_WIPE_AFTER = "anon_folder_wipe_after";
 '''
 
 
 def hook_settings(tree):
-    """The share-list keys become known, readable Secure settings."""
+    """AnonpheneOS's keys become known Secure settings that only the system can read."""
     p = tree / "frameworks/base/core/java/android/provider/Settings.java"
     if not p.exists():
         raise HookError(f"missing {p.relative_to(tree)}")
     s = p.read_text()
-    if f"{MARK}: AnonpheneOS share list" in s:
+    if f"{MARK}: AnonpheneOS settings." in s:
         return {}
     m = re.search(r"public static final class Secure extends NameValueTable\s*\{\n", s)
     if not m:
@@ -312,11 +323,23 @@ def hook_phone_number(tree):
 PHONE_BLANK = '''
         // {mark}: apps you chose to give a blank phone number get empty data, as if the
         // permission's app op were off (Settings > AnonpheneOS privacy > Phone number).
+        // An app in the Secure Folder follows the list of the user that owns it too: the folder
+        // has no Settings of its own to choose there.
         final long anonToken = Binder.clearCallingIdentity();
         try {{
-            final String anonBlank = android.provider.Settings.Secure.getStringForUser(
-                    context.getContentResolver(), "anon_phone_number_blank",
-                    android.os.UserHandle.getUserId({uid}));
+            final android.os.UserHandle anonUser = android.os.UserHandle.getUserHandleForUid({uid});
+            String anonBlank = android.provider.Settings.Secure.getStringForUser(
+                    context.getContentResolver(), "anon_phone_number_blank", anonUser.getIdentifier());
+            try {{
+                final android.os.UserHandle anonParent = context.getSystemService(
+                        android.os.UserManager.class).getProfileParent(anonUser);
+                final String anonMore = anonParent == null ? null
+                        : android.provider.Settings.Secure.getStringForUser(context.getContentResolver(),
+                                "anon_phone_number_blank", anonParent.getIdentifier());
+                if (anonMore != null) anonBlank = anonBlank == null ? anonMore : anonBlank + "," + anonMore;
+            }} catch (SecurityException anonNoAccess) {{
+                // this process can't see other users: the app's own user's list still applies
+            }}
             final String[] anonPkgs = anonBlank == null ? null
                     : context.getPackageManager().getPackagesForUid({uid});
             if (anonPkgs != null) {{
@@ -391,11 +414,22 @@ def hook_mobile_data(tree):
 
 VPN_HELPERS = '''
     // {mark}: helpers for AnonVpnRoute (the Secure Folder and the main VPN, docs/design/VPN.md).
-    /** {{set-up VPN app or null, connected VPN app or null}}, read under this Vpn's lock. */
+    /**
+     * {{set-up VPN app or null, connected VPN app or null, any VPN set up or null}}, read under
+     * this Vpn's lock. The last also counts a VPN made in Settings (no app of its own) while it's
+     * on, including while it reconnects.
+     */
     synchronized String[] anonPackages() {{
         final String prepared = mPackage == null || VpnConfig.LEGACY_VPN.equals(mPackage)
                 ? null : mPackage;
-        return new String[] {{prepared, mNetworkAgent != null && mConfig != null ? prepared : null}};
+        final String any = prepared != null ? prepared
+                : isSettingsVpnLocked() ? VpnConfig.LEGACY_VPN : null;
+        return new String[] {{prepared, mNetworkAgent != null && mConfig != null ? prepared : null, any}};
+    }}
+
+    /** Lockdown is on, for an app VPN or a VPN made in Settings. */
+    synchronized boolean anonLockdown() {{
+        return mLockdown;
     }}
 
     int anonOwnerUid() {{
@@ -461,7 +495,7 @@ def hook_vpn_folder(tree):
     s = vpn.read_text()
     if f"{MARK}: helpers for AnonVpnRoute" not in s:
         for needed in ("NetworkAgent mNetworkAgent", "String mPackage", "int mOwnerUID", "int mUserId",
-                       "VpnConfig.LEGACY_VPN",
+                       "VpnConfig.LEGACY_VPN", "boolean isSettingsVpnLocked()",
                        "VpnConfig mConfig", "NetworkCapabilities mNetworkCapabilities", "boolean mLockdown",
                        "void setVpnForcedLocked(boolean", "doSendNetworkCapabilities(", "mContext"):
             if needed not in s:
@@ -500,7 +534,8 @@ FWMARK_HELPER = """
 // {mark}: AnonpheneOS Secure Folder VPN chaining (docs/design/VPN.md). system_server publishes
 // "uid:netId" pairs in anon.vpn.carried: the VPN app running inside a Secure Folder (uid) has
 // its protected tunnel sockets carried by its owner's VPN (netId), or by the unreachable network
-// when that VPN is meant to be on but isn't up. Read only for VPN apps' protected sockets.
+// when that VPN is meant to be on but isn't up. Read only for VPN apps' protected sockets and
+// their explicit network choices.
 static unsigned anonCarrierNetId(uid_t uid) {{
     const std::string carried = android::base::GetProperty("anon.vpn.carried", "");
     if (carried.empty()) return NETID_UNSET;
@@ -523,8 +558,41 @@ def hook_vpn_netd(tree):
     if not p.exists():
         raise HookError(f"missing {p.relative_to(tree)}")
     s = p.read_text()
-    if "anonCarrierNetId(" in s:
-        return {}
+    orig = s
+    if "anonCarrierNetId(" not in s:
+        s = hook_vpn_netd_protect(s)
+    if "anon-select-network" not in s:
+        s = hook_vpn_netd_select(s)
+    return {} if s == orig else {p: s}
+
+
+SELECT_LINE = re.compile(
+    r"^([ \t]*)fwmark\.protectedFromVpn =\s*\n[ \t]*mNetworkController->canProtect\(client->getUid\(\), command\.netId\);\n",
+    re.M)
+
+
+def hook_vpn_netd_select(s):
+    """A carried folder VPN app that picks a network itself (Network.bindSocket,
+    bindProcessToNetwork) gets its owner's VPN instead of a bare physical network. VPN apps may
+    bypass VPNs on every network (networkSetProtectAllow), so without this the explicit choice
+    skipped the carrying that protect() gets."""
+    hits = SELECT_LINE.findall(s)
+    if len(hits) != 1:
+        raise HookError("FwmarkServer.cpp: SELECT_NETWORK's protectedFromVpn/canProtect lines not found once")
+
+    def add(m):
+        ind = m.group(1)
+        return (m.group(0) +
+                f"{ind}if (const unsigned anonNet = anonCarrierNetId(client->getUid());\n"
+                f"{ind}        anonNet != NETID_UNSET && !mNetworkController->isVirtualNetwork(command.netId)) {{\n"
+                f"{ind}    // {MARK} anon-select-network: a carried folder VPN app can't pick the bare\n"
+                f"{ind}    // network directly either; its choice goes through the owner's VPN (or nowhere).\n"
+                f"{ind}    fwmark.netId = anonNet;\n"
+                f"{ind}}}\n")
+    return SELECT_LINE.sub(add, s, count=1)
+
+
+def hook_vpn_netd_protect(s):
     inc = "#include <android-base/properties.h>\n"
     ns = re.search(r"\nnamespace android(::net)? \{\n|\nnamespace net \{\n", s)
     line = "fwmark.netId = mNetworkController->getDefaultNetwork();"
@@ -547,12 +615,144 @@ def hook_vpn_netd(tree):
     s = re.sub(r"^([ \t]*)" + re.escape(line), carried, s, flags=re.M)
     if "client->getUid()" not in s:
         raise HookError("FwmarkServer.cpp: client->getUid() not used")
-    return {p: s}
+    return s
+
+
+USAGE_RAM = """
+    // {mark}: usage history (which app was used, when) lives in RAM, on the tmpfs that
+    // vendor/anonphene/init/anonphene.rc mounts at {root}. It's gone at power off.
+    private static File anonUsageDir(int userId, String kind) {{
+        final File user = new File("{root}", Integer.toString(userId));
+        user.mkdirs();
+        if ("ce".equals(kind)) anonDropDiskHistory(userId);
+        return new File(user, kind);
+    }}
+
+    /** History an older build left on disk; only reachable once the user is unlocked. */
+    private static void anonDropDiskHistory(int user) {{
+        for (File old : new File[] {{
+                new File(Environment.getDataSystemCeDirectory(user), "usagestats"),
+                new File(Environment.getDataSystemDeDirectory(user), "usagestats")}}) {{
+            if (old.exists()) deleteRecursively(old);
+        }}
+    }}
+"""
+USAGE_ROOT = "/data/system/anon-usagestats"
+USAGE_CE = re.compile(r'new File\(Environment\.getDataSystemCeDirectory\(userId\),\s*"usagestats"\)')
+USAGE_DE = re.compile(r'new File\(Environment\.getDataSystemDeDirectory\(userId\),\s*"usagestats"\)')
+USAGE_DE_DIR = re.compile(
+    r'final File deDir = Environment\.getDataSystemDeDirectory\(userId\);\n(\s*)final File usageStatsDeDir = new File\(deDir, "usagestats"\);')
+
+
+def hook_usage_ram(tree):
+    """UsageStatsService: per-user usage history is kept in RAM instead of /data/system_{ce,de}."""
+    p = tree / "frameworks/base/services/usage/java/com/android/server/usage/UsageStatsService.java"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if "anonUsageDir(" in s:
+        return {}
+    cls = re.search(r"\npublic class UsageStatsService extends SystemService[^{]*\{\n", s)
+    if not cls or "import java.io.File;" not in s:
+        raise HookError("UsageStatsService.java: class declaration or java.io.File import not found")
+    ce, de, dd = len(USAGE_CE.findall(s)), len(USAGE_DE.findall(s)), len(USAGE_DE_DIR.findall(s))
+    if ce < 2 or de < 1 or dd != 1:
+        raise HookError(f"UsageStatsService.java: usagestats paths not as expected (ce={ce}, de={de}, deDir={dd})")
+    s = USAGE_CE.sub('anonUsageDir(userId, "ce")', s)
+    s = USAGE_DE.sub('anonUsageDir(userId, "de")', s)
+    s = USAGE_DE_DIR.sub(lambda m: 'final File deDir = anonUsageDir(userId, "de").getParentFile();\n'
+                         f'{m.group(1)}final File usageStatsDeDir = anonUsageDir(userId, "de");', s)
+    # Fail closed: no per-user usage history may still go to disk.
+    if re.search(r'getDataSystem(Ce|De)Directory\(userId\)[^;]*"usagestats"', s) or \
+            re.search(r'new File\(deDir, "usagestats"\)', s):
+        raise HookError("UsageStatsService.java: a per-user usagestats path is left on disk")
+    cls = re.search(r"\npublic class UsageStatsService extends SystemService[^{]*\{\n", s)
+    return {p: s[: cls.end()] + USAGE_RAM.format(mark=MARK, root=USAGE_ROOT) + s[cls.end():]}
+
+
+HIDE_APP = """{ind}// {mark}: Secure Folder's app is invisible to apps that aren't part of the system, so
+{ind}// none can tell from its components (share target, disguised icon, tile) that a folder exists.
+{ind}if (ANON_HIDDEN_PACKAGE.equals(targetPkgSetting.getPackageName())
+{ind}        && !anonIsSystemCaller(callingSetting)) {{
+{ind}    return true;
+{ind}}}
+"""
+HIDE_APP_HELPER = """
+    // {mark}: see shouldFilterApplication.
+    private static final String ANON_HIDDEN_PACKAGE = "app.anonphene.securefolder";
+
+    /** A system app (or privileged shared user) may see Secure Folder's app; anything else not. */
+    private static boolean anonIsSystemCaller(@Nullable Object callingSetting) {{
+        if (callingSetting instanceof PackageStateInternal) {{
+            return ((PackageStateInternal) callingSetting).isSystem();
+        }}
+        if (callingSetting instanceof SharedUserSetting) {{
+            return ((SharedUserSetting) callingSetting).isPrivileged();
+        }}
+        return false;  // unknown caller: hidden
+    }}
+"""
+
+
+def hook_hide_folder_app(tree):
+    """AppsFilterBase: third-party apps can't see app.anonphene.securefolder at all."""
+    p = tree / "frameworks/base/services/core/java/com/android/server/pm/AppsFilterBase.java"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if "anonIsSystemCaller(" in s:
+        return {}
+    m = re.search(r"public boolean shouldFilterApplication\(PackageDataSnapshot snapshot, int callingUid,\s*"
+                  r"@Nullable Object callingSetting, PackageStateInternal targetPkgSetting, int userId\) \{", s)
+    if not m:
+        raise HookError("AppsFilterBase.java: shouldFilterApplication(snapshot, callingUid, callingSetting, targetPkgSetting, userId) not found")
+    cache = re.compile(r"^([ \t]*)// use cache\n", re.M)
+    hit = cache.search(s, m.end())
+    nxt = s.find("\n    }\n", m.end())
+    if not hit or hit.start() > nxt:
+        raise HookError("AppsFilterBase.shouldFilterApplication: '// use cache' not found in it")
+    if "import com.android.server.pm.pkg.PackageStateInternal;" not in s or "import android.annotation.Nullable;" not in s:
+        raise HookError("AppsFilterBase.java: PackageStateInternal or Nullable not imported")
+    s = s[: hit.start()] + HIDE_APP.format(mark=MARK, ind=hit.group(1)) + s[hit.start():]
+    cls = re.search(r"\n(public )?abstract class AppsFilterBase[^{]*\{\n", s)
+    if not cls:
+        raise HookError("AppsFilterBase.java: class declaration not found")
+    return {p: s[: cls.end()] + HIDE_APP_HELPER.format(mark=MARK) + s[cls.end():]}
+
+
+OWNER_UID_ANCHOR = re.compile(
+    r"\n([ \t]*)if \(vpn == null \|\| !isVpnServiceVpn\(vpn\)\s*\n\s*\|\| vpn\.networkCapabilities\.getOwnerUid\(\) "
+    r"!= mDeps\.getCallingUid\(\)\) \{\n\s*return INVALID_UID;\n\s*\}\n")
+
+OWNER_UID = '''{ind}// {mark}: a VPN app learns which app owns a connection only within its own user. The
+{ind}// main side's VPN carries the Secure Folder too; folder apps' uids would show it's there.
+{ind}if (!UserHandle.getUserHandleForUid(uid).equals(
+{ind}        UserHandle.getUserHandleForUid(mDeps.getCallingUid()))) {{
+{ind}    return INVALID_UID;
+{ind}}}
+'''
+
+
+def hook_vpn_owner_uid(tree):
+    """ConnectivityService.getConnectionOwnerUid: no uids from another user for a VPN app."""
+    p = tree / "packages/modules/Connectivity/service/src/com/android/server/ConnectivityService.java"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: a VPN app learns which app owns a connection" in s:
+        return {}
+    if "import android.os.UserHandle;" not in s:
+        raise HookError("ConnectivityService.java: android.os.UserHandle not imported")
+    m = OWNER_UID_ANCHOR.search(s)
+    if not m or OWNER_UID_ANCHOR.search(s, m.end()):
+        raise HookError("ConnectivityService.getConnectionOwnerUid: VPN owner check not found once")
+    return {p: s[: m.end()] + OWNER_UID.format(ind=m.group(1), mark=MARK) + s[m.end():]}
 
 
 HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_share_tabs,
          hook_folder_gate, hook_launcher, hook_phone_number, hook_phone_blank, hook_mobile_data,
-         hook_vpn_folder, hook_vpn_netd]
+         hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
+         hook_hide_folder_app]
 
 
 OURS = ".anonphene-copy"
@@ -570,14 +770,112 @@ def copy_ours(tree):
         if (dst.exists() or dst.is_symlink()) and not (dst / OURS).is_file():
             raise HookError(f"{dst.relative_to(tree)} exists and isn't ours; move it away first")
     for dst, origin in copies.items():
-        if dst.exists():
-            shutil.rmtree(dst)
-        shutil.copytree(origin, dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-        (dst / OURS).write_text("Copied by AnonpheneOS scripts/apply.py; edit the repo's copy.\n")
+        sync_copy(origin, dst)
+        marker = dst / OURS
+        text = "Copied by AnonpheneOS scripts/apply.py; edit the repo's copy.\n"
+        if not marker.is_file() or marker.read_text() != text:
+            marker.write_text(text)
+
+
+def sync_copy(origin, dst):
+    """Makes dst a copy of origin. A changed file is written fresh, so it's newer than what the
+    last build made from it (copying the repo's timestamps let the build skip it); an unchanged
+    one is left alone so it isn't rebuilt; a file gone from origin is removed."""
+    skip = lambda p: "__pycache__" in p.parts or p.suffix == ".pyc"
+    want = {f.relative_to(origin) for f in origin.rglob("*") if f.is_file() and not skip(f)}
+    if dst.exists():
+        for f in sorted(dst.rglob("*"), reverse=True):
+            rel = f.relative_to(dst)
+            if f.is_file() and rel not in want and f.name != OURS:
+                f.unlink()
+            elif f.is_dir() and not any(f.iterdir()):
+                f.rmdir()
+    for rel in sorted(want):
+        src, out = origin / rel, dst / rel
+        data = src.read_bytes()
+        if out.is_file() and out.read_bytes() == data:
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(data)
+        shutil.copymode(src, out)
+
+
+RECORD = ".anonphene-hooked"
+
+
+def _tracked(path):
+    return subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=path.parent,
+                          capture_output=True).returncode == 0
+
+
+def _older_hooked(tree):
+    """(path, added) for files an earlier run hooked: from its record ("A" for a file it added,
+    "M" for one it changed), or for a tree hooked before the record existed, every modified file
+    in a synced project that carries our marker."""
+    rec = tree / RECORD
+    if rec.is_file():
+        out = []
+        for line in rec.read_text().splitlines():
+            kind, _, rel = line.partition(" ")
+            if kind in ("A", "M") and rel:
+                out.append((tree / rel, kind == "A"))
+        return out
+    plist = tree / ".repo/project.list"
+    if not plist.is_file():
+        return []
+    out = []
+    for proj in plist.read_text().split():
+        d = tree / proj
+        r = subprocess.run(["git", "grep", "-l", MARK], cwd=d, capture_output=True, text=True)
+        if r.returncode != 0:
+            continue
+        mod = subprocess.run(["git", "diff", "--name-only", "HEAD"], cwd=d, capture_output=True, text=True)
+        changed = set(mod.stdout.split())
+        out += [(d / f, False) for f in r.stdout.split() if f in changed]
+    return out
+
+
+def restore_hooked(tree):
+    """Puts files hooked by an earlier run back as synced (tracked ones from git, files we added
+    removed). Returns what they were, so put_back() can undo it."""
+    saved = {}
+    for path, added in _older_hooked(tree):
+        try:
+            path.relative_to(tree)
+        except ValueError:
+            continue  # never outside the tree
+        if not path.is_file() or path in saved:
+            continue
+        tracked = not added and _tracked(path)
+        if not added and not tracked:
+            continue  # not ours and not in git: left as is (its marker keeps it from changing)
+        st = path.stat()
+        saved[path] = (path.read_bytes(), st.st_atime_ns, st.st_mtime_ns)
+        if tracked:
+            r = subprocess.run(["git", "checkout", "HEAD", "--", path.name], cwd=path.parent,
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                put_back(saved)
+                raise HookError(f"couldn't put back {path.relative_to(tree)}: {r.stderr.strip()}")
+        else:
+            path.unlink()
+    return saved
+
+
+def put_back(saved, only=None):
+    """Restores files as restore_hooked() found them, timestamps too (so the build doesn't
+    recompile what didn't change)."""
+    for path, (data, atime, mtime) in saved.items():
+        if only is not None and path not in only:
+            continue
+        path.write_bytes(data)
+        os.utime(path, ns=(atime, mtime))
 
 
 def apply(tree):
     tree = Path(tree).resolve()
+    older = dict(_older_hooked(tree))
+    saved = restore_hooked(tree)
     changes = {}
     errors = []
     for hook in HOOKS:
@@ -590,7 +888,20 @@ def apply(tree):
         if (dst.exists() or dst.is_symlink()) and not (dst / OURS).is_file():
             errors.append(f"copy_ours: {dst.relative_to(tree)} exists and isn't ours; move it away first")
     if errors:
+        put_back(saved)
         raise HookError("nothing was changed:\n  " + "\n  ".join(errors))
+    # Hooks that come out the same as last time keep their file exactly as it was.
+    same = {p for p, t in changes.items() if p in saved and saved[p][0] == t.encode()}
+    put_back(saved, only=same)
+    # The record: what this run hooked, plus what an earlier run hooked that couldn't be put
+    # back (not in git) and so stays hooked.
+    record = {p: a for p, a in older.items() if p not in saved and p.exists()}
+    for p in changes:
+        record[p] = older[p] if p in older else not p.exists()
+    if record:
+        (tree / RECORD).write_text("".join(
+            f"{'A' if a else 'M'} {p.relative_to(tree)}\n" for p, a in sorted(record.items())))
+    changes = {p: t for p, t in changes.items() if p not in same}
     for path, text in changes.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".anon-tmp")
@@ -599,7 +910,8 @@ def apply(tree):
             shutil.copymode(path, tmp)
         tmp.replace(path)
     copy_ours(tree)
-    return sorted(str(p.relative_to(tree)) for p in changes)
+    restored = [p for p in saved if p not in same and p not in changes]
+    return sorted(str(p.relative_to(tree)) for p in list(changes) + restored)
 
 
 def main(argv):
