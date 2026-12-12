@@ -21,8 +21,8 @@ flashed.
   from the stock firmware.
 
 Not done yet: running it (`m nothing`, then the full build), finding what GrapheneOS's stricter
-build and policy reject, and the kernel command line's logging (`printk.devkmsg=on` and a 1 MB
-log buffer from the device tree; to be cut down).
+build and policy reject. The board layer drops the device tree's `printk.devkmsg=on` and 1 MB
+kernel log buffer.
 
 ---
 

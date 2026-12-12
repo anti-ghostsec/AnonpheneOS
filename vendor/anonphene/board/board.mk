@@ -45,6 +45,11 @@ ifneq ($(BOOT_KERNEL_MODULES),)
     $(if $(wildcard $(m)),,$(error $(notdir $(m)) is in BOOT_KERNEL_MODULES but the kernel build made no such module)))
 endif
 
+# Less kernel logging than the device trees ask for: user space can't flood the kernel log
+# (printk.devkmsg back to its rate-limited default) and the log buffer stays the kernel's
+# default size instead of 1 MB of history.
+BOARD_KERNEL_CMDLINE := $(filter-out printk.devkmsg=% log_buf_len=%,$(BOARD_KERNEL_CMDLINE))
+
 ifeq ($(BOARD_USES_QCOM_HARDWARE),true)
   include hardware/qcom-caf/common/BoardConfigQcom.mk
   $(call project-set-path,qcom-audio,hardware/qcom-caf/$(QCOM_HARDWARE_VARIANT)/audio)
