@@ -79,6 +79,17 @@
   <!-- libqti_vndfwk_detect_vendor, which the GPS service links. -->
   <project name="android_vendor_qcom_opensource_core-utils-vendor" path="vendor/qcom/opensource/core-utils-vendor" remote="lineage"
            revision="414fa42592568a6d9537f804c3d7dd4a95fcfd86" />
+  <!-- json-c (libjson), which pd-mapper links: the Qualcomm protection-domain mapper the modem
+       and DSP services need. Source, built here. -->
+  <project name="android_external_json-c" path="external/json-c" remote="lineage"
+           revision="53b84fa96d174d7debafa3ac560dc36271872637" />
+  <!-- protobuf 3.9.1 from AOSP (android-13.0.0_r83): the version sensors, Widevine, camera and
+       radio blobs link. devices/genevn/patches/external/protobuf-3.9.1 builds just those libraries. -->
+  <project name="platform/external/protobuf" path="external/protobuf-3.9.1" remote="aosp"
+           revision="042fb41a27a8ca4571ce5f6f74159670193e7855" clone-depth="1" />
+  <!-- The ANT+ HAL interface (definitions only), which Qualcomm's Bluetooth service links. -->
+  <project name="android_external_ant-wireless_hidl" path="external/ant-wireless/hidl" remote="lineage"
+           revision="ce589dc08e4215b063bfac73eb7b9b52cf46d944" />
   <!-- libvmmem, which the display memory allocator (gralloc) links. -->
   <project name="android_vendor_qcom_opensource_libvmmem" path="vendor/qcom/opensource/libvmmem" remote="lineage"
            revision="a4a0b08614eb1de238dd1fbe4cef94213560d5f1" />

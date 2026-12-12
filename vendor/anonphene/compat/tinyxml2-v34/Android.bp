@@ -1,0 +1,31 @@
+// tinyxml2 9.0.0, the version Android 14 shipped (AOSP platform/external/tinyxml2, tag
+// android-14.0.0_r75, a4df2ce1d64963cb4af3d07d51b35c9aef85ac8a), built from source.
+// Vendor blobs from Android 14 firmware (Motorola sm7435) allocate tinyxml2::XMLDocument
+// themselves, so they need this version's class layout; the platform's libtinyxml2 is 11.0.0.
+// LineageOS uses a prebuilt binary for this; we build it.
+
+package {
+    default_applicable_licenses: ["anonphene_tinyxml2_v34_license"],
+}
+
+license {
+    name: "anonphene_tinyxml2_v34_license",
+    visibility: [":__subpackages__"],
+    license_kinds: ["SPDX-license-identifier-Zlib"],
+    license_text: ["LICENSE.txt"],
+}
+
+cc_library_shared {
+    name: "libtinyxml2-v34",
+    vendor: true,
+    srcs: ["tinyxml2.cpp"],
+    export_include_dirs: ["."],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wno-implicit-fallthrough",
+        "-DDEBUG",
+        "-DANDROID_NDK",
+    ],
+    shared_libs: ["liblog"],
+}
