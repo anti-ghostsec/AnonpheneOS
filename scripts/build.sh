@@ -8,13 +8,16 @@
 #   gsi                            a generic arm64 system image for most other phones
 #                                  with an unlockable bootloader (see docs/DEVICES.md)
 #   emulator                       an x86_64 image for the Android emulator on a PC
+#   genevn                         Moto G Stylus 5G (2023): its own build with AnonpheneOS's
+#                                  hardened kernel (docs/design/PORT-GENEVN.md); needs the
+#                                  stock firmware's files extracted first (see below)
 #
 # Needs a Linux PC with about 32 GB of RAM (64 GB is comfortable) and 350 GB of free
 # disk, plus the `repo` tool. Use the newest tag from GrapheneOS's releases page that
 # supports your device. The build itself never uploads anything.
 set -euo pipefail
 
-target=${1:?a Pixel codename, gsi or emulator}
+target=${1:?a Pixel codename, gsi, emulator or genevn}
 # OFFICIAL_BUILD adds GrapheneOS's updater, which checks GrapheneOS's release server; an
 # AnonpheneOS phone never contacts it.
 unset OFFICIAL_BUILD
@@ -55,6 +58,12 @@ repo init -u https://github.com/GrapheneOS/platform_manifest.git -b "refs/tags/$
     [[ $(git rev-parse HEAD) == $(git rev-parse "refs/tags/$tag^{commit}") ]] \
         || { echo "build.sh: the manifest isn't at $tag" >&2; exit 1; }
 )
+# Phones built from LineageOS's device trees add their pinned repos (devices/<codename>/).
+mkdir -p .repo/local_manifests
+for m in .repo/local_manifests/anonphene-*.xml; do [[ -e $m ]] && rm -- "$m"; done
+if [[ -f "$here/devices/$target/local_manifest.xml" ]]; then
+    cp "$here/devices/$target/local_manifest.xml" ".repo/local_manifests/anonphene-$target.xml"
+fi
 repo sync -j"$(nproc)" --force-sync --no-clone-bundle --no-tags
 
 # The built-in apps (Wisp, Files, Inkwell, PawKey, Enclave): pinned releases, each checked
@@ -89,6 +98,21 @@ case "$target" in
         echo
         echo "Built. Start it with: emulator -no-snapshot"
         echo "This image is signed with AOSP's public test keys: for testing only, never for a phone."
+        ;;
+    genevn)
+        # The phone's proprietary files (camera, modem, IMS and other Qualcomm and Motorola
+        # parts) are never in this repo: extract them from the stock firmware package for build
+        # U1TGNS34.42-86-2-38, with the device tree's own script, before building:
+        #   cd device/motorola/genevn && ./extract-files.py <stock firmware dump>
+        for d in vendor/motorola/genevn vendor/motorola/sm7435-common; do
+            [[ -d $d ]] || { echo "build.sh: $d is missing: extract the stock files first (see build.sh)" >&2; exit 1; }
+        done
+        # AnonpheneOS's own kernel and every driver, signed with a key made for this build alone.
+        python3 "$here/scripts/build-kernel.py" "$src" device/motorola/genevn --install
+        lunch anonphene_genevn-cur-user
+        m target-files-package otatools-package
+        echo
+        echo "Built. Sign it with your own genevn keys next (never the GSI's): see docs/BUILDING.md."
         ;;
     *)
         # Vendor files from Google's factory image, as GrapheneOS builds do.
