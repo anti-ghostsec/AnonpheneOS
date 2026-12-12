@@ -1,0 +1,18 @@
+// The "mkdir" module type: an empty folder on an image (a firmware or partition mount point).
+// LineageOS's device trees use it. From LineageOS's vendor/lineage/build/soong (Apache-2.0),
+// renamed to AnonpheneOS's package.
+bootstrap_go_package {
+    name: "soong-anonphene-mkdir",
+    pkgPath: "anonphene/soong/mkdir",
+    deps: [
+        "blueprint",
+        "blueprint-pathtools",
+        "soong",
+        "soong-android",
+    ],
+    srcs: [
+        "mkdir/init.go",
+        "mkdir/mkdir.go",
+    ],
+    pluginFor: ["soong_build"],
+}

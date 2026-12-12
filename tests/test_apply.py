@@ -328,10 +328,23 @@ FILES = {
     "build/make/core/product.mk": (
         "_product_list_vars += PRODUCT_HOST_PACKAGES\n"
         "_product_list_vars += PRODUCT_PACKAGES\n"
-        "_product_list_vars += PRODUCT_PACKAGES_DEBUG\n"),
+        "_product_list_vars += PRODUCT_PACKAGES_DEBUG\n"
+        "_readonly_late_variables += \\\n"
+        "  PRODUCT_COPY_FILES \\\n"
+        "  PRODUCT_DEX_PREOPT_BOOT_FLAGS \\\n"
+        "\n"
+        "_readonly_early_variables := $(filter-out $(_readonly_late_variables),$(_product_var_list))\n"),
     "build/make/core/product_config.mk": (
         "$(call strip-product-vars)\n"
         "PRODUCT_PACKAGES := $(sort $(PRODUCT_PACKAGES))\n"),
+    "build/soong/cc/library.go": (
+        "type FlagExporterProperties struct {\n"
+        "\tExport_system_include_dirs []string `android:\"arch_variant,variant_prepend\"`\n"
+        "}\n"
+        "// exportIncludesAsSystem registers the include directories\n"
+        "func (library *libraryDecorator) link() {\n"
+        "\tlibrary.exportIncludes(ctx)\n"
+        "}\n"),
     "build/make/core/board_config.mk": (
         "ifndef RBC_PRODUCT_CONFIG\n"
         "include $(board_config_mk)\n"
@@ -414,6 +427,12 @@ class Apply(unittest.TestCase):
             self.assertIn("if (rc < 0 && errno == ENOENT)\n\t\t\trc = 0;\n\t\tif (rc < 0)\n\t\t\tgoto err;", dev)
             self.assertIn("_product_list_vars += PRODUCT_PACKAGES_REMOVE\n",
                           (t / "build/make/core/product.mk").read_text())
+            self.assertIn("_readonly_late_variables += PRODUCT_CFI_INCLUDE_PATHS PRODUCT_SOONG_NAMESPACES\n\n"
+                          "_readonly_early_variables", (t / "build/make/core/product.mk").read_text())
+            lib = (t / "build/soong/cc/library.go").read_text()
+            self.assertIn("Export_cflags proptools.Configurable[[]string]", lib)
+            self.assertIn("library.exportIncludes(ctx)\n\tlibrary.exportExtraFlags(ctx)", lib)
+            self.assertIn("func (f *flagExporter) exportExtraFlags", lib)
             pc = (t / "build/make/core/product_config.mk").read_text()
             self.assertLess(pc.index("$(filter-out $(PRODUCT_PACKAGES_REMOVE),$(PRODUCT_PACKAGES))"),
                             pc.index("PRODUCT_PACKAGES := $(sort"))

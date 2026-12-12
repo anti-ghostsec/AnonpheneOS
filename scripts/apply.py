@@ -869,8 +869,18 @@ def hook_packages_remove(tree):
         old = "_product_list_vars += PRODUCT_PACKAGES\n"
         if s.count(old) != 1:
             raise HookError("product.mk: '_product_list_vars += PRODUCT_PACKAGES' not found once")
-        out[p] = s.replace(old, old + f"# {MARK}: PRODUCT_PACKAGES_REMOVE, packages a product drops\n"
-                                      "_product_list_vars += PRODUCT_PACKAGES_REMOVE\n")
+        s = s.replace(old, old + f"# {MARK}: PRODUCT_PACKAGES_REMOVE, packages a product drops\n"
+                                 "_product_list_vars += PRODUCT_PACKAGES_REMOVE\n")
+        # Qualcomm's board config (hardware/qcom-caf/common/BoardConfigQcom.mk, run by
+        # vendor/anonphene/board/board.mk) adds Soong namespaces and CFI paths after product
+        # config: these two stay writable until the end, as in LineageOS's build.
+        old = "  PRODUCT_DEX_PREOPT_BOOT_FLAGS \\\n\n_readonly_early_variables"
+        if s.count(old) != 1:
+            raise HookError("product.mk: the _readonly_late_variables list's end not found once")
+        out[p] = s.replace(old, "  PRODUCT_DEX_PREOPT_BOOT_FLAGS \\\n"
+                                f"# {MARK}: set by Qualcomm board configs too\n"
+                                "_readonly_late_variables += PRODUCT_CFI_INCLUDE_PATHS PRODUCT_SOONG_NAMESPACES\n"
+                                "\n_readonly_early_variables")
     p = tree / "build/make/core/product_config.mk"
     if not p.exists():
         raise HookError(f"missing {p.relative_to(tree)}")
@@ -899,6 +909,36 @@ def hook_board(tree):
         raise HookError("board_config.mk: 'include $(board_config_mk)' not found once")
     return {p: s.replace(old, old + f"# {MARK}: AnonpheneOS board layer\n"
                                     "-include vendor/anonphene/board/board.mk\n")}
+
+
+def hook_soong_export_cflags(tree):
+    """build/soong: cc libraries can export plain compiler flags (export_cflags), which
+    Qualcomm's display headers use. From LineageOS's build/soong (10cfadb2cbcb, Apache-2.0)."""
+    p = tree / "build/soong/cc/library.go"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: export_cflags" in s:
+        return {}
+    edits = [
+        ('\tExport_system_include_dirs []string `android:"arch_variant,variant_prepend"`\n',
+         '\tExport_system_include_dirs []string `android:"arch_variant,variant_prepend"`\n\n'
+         f'\t// {MARK}: export_cflags, plain cc flags for any module that links against this one.\n'
+         '\tExport_cflags proptools.Configurable[[]string] `android:"arch_variant"`\n'),
+        ("// exportIncludesAsSystem registers",
+         f"// {MARK}: export_cflags\n"
+         "func (f *flagExporter) exportExtraFlags(ctx ModuleContext) {\n"
+         "\tf.flags = append(f.flags, f.Properties.Export_cflags.GetOrDefault(ctx, nil)...)\n"
+         "}\n\n"
+         "// exportIncludesAsSystem registers"),
+        ("\tlibrary.exportIncludes(ctx)\n",
+         "\tlibrary.exportIncludes(ctx)\n\tlibrary.exportExtraFlags(ctx) // " + MARK + ": export_cflags\n"),
+    ]
+    for old, new in edits:
+        if s.count(old) != 1:
+            raise HookError(f"cc/library.go: {old.strip()[:50]!r} not found once")
+        s = s.replace(old, new)
+    return {p: s}
 
 
 def hook_gsi(tree):
@@ -1028,7 +1068,8 @@ HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_sh
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
          hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
          hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir, hook_gsi,
-         hook_flags_without_kernel_support, hook_packages_remove, hook_board]
+         hook_flags_without_kernel_support, hook_packages_remove, hook_board,
+         hook_soong_export_cflags]
 
 
 OURS = ".anonphene-copy"
