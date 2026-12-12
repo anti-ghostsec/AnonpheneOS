@@ -91,6 +91,11 @@
        firmware (pure Python). -->
   <project name="android_tools_extract-utils" path="tools/extract-utils" remote="lineage"
            revision="cb1891793d55bc15f1b5b0ee9a2490c819f60d0f" clone-depth="1" />
+  <project name="android_prebuilts_extract-tools" path="prebuilts/extract-tools" remote="lineage"
+           revision="aaeb969a477321411279c03799f45ae9f94f770b" clone-depth="1" />
+  <!-- carriersettings-extractor, which turns the stock carrier settings into the build's. -->
+  <project name="scripts" path="lineage/scripts" remote="lineage"
+           revision="9b63eeebf2b2ee08eaa36e5520a0f0e3daa79624" clone-depth="1" />
 
   <!-- Pixel's power HAL library (libperfmgr), which LineageOS's power HAL is built on (AOSP
        doesn't publish this repo for Android 17; LineageOS keeps it current). -->

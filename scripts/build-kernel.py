@@ -161,17 +161,21 @@ def flat_modules(dist):
 
 
 INSTALL_BP = """// Made by AnonpheneOS scripts/build-kernel.py --install for {codename}; replaced each build.
-// The defaults are what Qualcomm's header modules (hardware/qcom-caf/common) build on.
-cc_defaults {{
-    name: "generated_kernel_header_defaults",
+cc_library_headers {{
+    name: "generated_kernel_headers",
     export_include_dirs: ["headers/usr/include"],
     vendor_available: true,
     recovery_available: true,
 }}
 
-cc_library_headers {{
-    name: "generated_kernel_headers",
-    defaults: ["generated_kernel_header_defaults"],
+// What Qualcomm's header modules (hardware/qcom-caf/common) build on. It re-exports the library
+// above: include dirs set in defaults would be read relative to each module using them.
+cc_defaults {{
+    name: "generated_kernel_header_defaults",
+    header_libs: ["generated_kernel_headers"],
+    export_header_lib_headers: ["generated_kernel_headers"],
+    vendor_available: true,
+    recovery_available: true,
 }}
 """
 
