@@ -164,7 +164,8 @@ final class KeyForm {
                 mPass.setError(why);
                 return;
             }
-            if (!e.toString().contentEquals(mConfirm.getText())) {
+            // Compared in place: a String copy of the passphrase couldn't be wiped.
+            if (!sameText(e, mConfirm.getText())) {
                 mConfirm.setError(mActivity.getString(R.string.key_mismatch));
                 return;
             }
@@ -173,8 +174,8 @@ final class KeyForm {
         }
         char[] pass = new char[e.length()];
         e.getChars(0, e.length(), pass, 0);
-        mPass.getText().clear();
-        mConfirm.getText().clear();
+        wipe(mPass.getText());
+        wipe(mConfirm.getText());
         List<byte[]> digests = new ArrayList<>(mDigests);
         busy(true, mMode == Mode.UNLOCK ? R.string.key_working_unlock : R.string.key_working_create);
         new Thread(() -> {
@@ -217,7 +218,41 @@ final class KeyForm {
         mClear.setEnabled(!mNames.isEmpty());
     }
 
+    private static boolean sameText(CharSequence a, CharSequence b) {
+        if (a.length() != b.length()) return false;
+        boolean same = true;
+        for (int i = 0; i < a.length(); i++) same &= a.charAt(i) == b.charAt(i);
+        return same;
+    }
+
+    /**
+     * Overwrites a field's text before emptying it: clear() alone leaves the characters in the
+     * field's buffer until it's reused. (The keyboard's own copies are beyond the app's reach.)
+     */
+    private static void wipe(Editable e) {
+        int n = e.length();
+        if (n == 0) return;
+        char[] zeros = new char[n];
+        e.replace(0, n, java.nio.CharBuffer.wrap(zeros));
+        e.clear();
+    }
+
+    /** Wipes the typed passphrase and the keyfile digests, e.g. when the screen goes away. */
+    void wipeAll() {
+        wipe(mPass.getText());
+        wipe(mConfirm.getText());
+        clearKeyfiles();
+    }
+
+    /** True while the passphrase is being checked or the folder made. */
+    boolean isBusy() {
+        return mBusy;
+    }
+
+    private boolean mBusy;
+
     private void busy(boolean on, int res) {
+        mBusy = on;
         mGo.setEnabled(!on);
         mAdd.setEnabled(!on);
         mClear.setEnabled(!on && !mNames.isEmpty());

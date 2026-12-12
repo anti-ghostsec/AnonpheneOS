@@ -170,6 +170,22 @@ FILES = {
         "        return uid;\n"
         "    }\n"
         "}\n"),
+    "frameworks/base/services/core/java/com/android/server/pm/UserTypeFactory.java": (
+        "public final class UserTypeFactory {\n"
+        "    private static UserTypeDetails.Builder getDefaultTypeProfileManaged() {\n"
+        "        return new UserTypeDetails.Builder()\n"
+        "                .setDefaultUserProperties(new UserProperties.Builder()\n"
+        "                        .setAllowStoppingUserWithDelayedLocking(true));\n"
+        "    }\n"
+        "\n"
+        "    private static UserTypeDetails.Builder getDefaultTypeProfilePrivate() {\n"
+        "        return new UserTypeDetails.Builder()\n"
+        "                .setDefaultUserProperties(new UserProperties.Builder()\n"
+        "                        .setStartWithParent(true)\n"
+        "                        .setAllowStoppingUserWithDelayedLocking(true)\n"
+        "                        .setMediaSharedWithParent(false));\n"
+        "    }\n"
+        "}\n"),
     "system/netd/server/FwmarkServer.cpp": (
         "#include <android-base/properties.h>\n"
         "namespace android {\n"
@@ -296,6 +312,12 @@ class Apply(unittest.TestCase):
             # Checked after the VPN-owner check, before the uid is returned.
             self.assertLess(cs.index("getOwnerUid() != mDeps.getCallingUid()"), cs.index("getUserHandleForUid(uid)"))
             self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
+            ut = next(t.rglob("UserTypeFactory.java")).read_text()
+            # Only the private profile changes; other profile types keep their setting.
+            priv = ut[ut.index("getDefaultTypeProfilePrivate"):]
+            self.assertIn(".setAllowStoppingUserWithDelayedLocking(false)", priv)
+            self.assertNotIn("DelayedLocking(true)", priv)
+            self.assertEqual(ut.count("DelayedLocking(true)"), 1)
             fw = next(t.rglob("FwmarkServer.cpp")).read_text()
             self.assertEqual(fw.count("anonCarrierNetId(client->getUid())"), 3)
             # An explicit network choice by a carried folder VPN app goes through the owner's VPN.

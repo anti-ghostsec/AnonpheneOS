@@ -749,10 +749,34 @@ def hook_vpn_owner_uid(tree):
     return {p: s[: m.end()] + OWNER_UID.format(ind=m.group(1), mark=MARK) + s[m.end():]}
 
 
+def hook_private_lock(tree):
+    """UserTypeFactory: a private profile's storage locks as soon as it stops."""
+    p = tree / "frameworks/base/services/core/java/com/android/server/pm/UserTypeFactory.java"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: the Secure Folder's storage key" in s:
+        return {}
+    m = re.search(r"private static UserTypeDetails\.Builder getDefaultTypeProfilePrivate\(\) \{", s)
+    if not m:
+        raise HookError("UserTypeFactory.java: getDefaultTypeProfilePrivate() not found")
+    end = s.find("\n    }\n", m.end())
+    old = ".setAllowStoppingUserWithDelayedLocking(true)"
+    at = s.find(old, m.end())
+    if at < 0 or at > end or s.find(old, at + 1, end) >= 0:
+        raise HookError("getDefaultTypeProfilePrivate: setAllowStoppingUserWithDelayedLocking(true) not found once")
+    line = s.rfind("\n", 0, at) + 1
+    ind = s[line:at]
+    new = (f"// {MARK}: the Secure Folder's storage key is evicted as soon as the folder\n"
+           f"{ind}// locks; Android would keep it loaded so biometrics can reopen it.\n"
+           f"{ind}.setAllowStoppingUserWithDelayedLocking(false)")
+    return {p: s[:at] + new + s[at + len(old):]}
+
+
 HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_share_tabs,
          hook_folder_gate, hook_launcher, hook_phone_number, hook_phone_blank, hook_mobile_data,
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
-         hook_hide_folder_app]
+         hook_hide_folder_app, hook_private_lock]
 
 
 OURS = ".anonphene-copy"

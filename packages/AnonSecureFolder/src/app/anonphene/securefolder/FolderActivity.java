@@ -117,14 +117,34 @@ public class FolderActivity extends Activity {
     protected void onStop() {
         super.onStop();
         // Keyfile digests and a half-typed passphrase don't outlive the screen.
+        boolean busy = mForm != null && mForm.isBusy();
         if (mForm != null) {
-            mForm.clearKeyfiles();
+            mForm.wipeAll();
             mState = null;
+        }
+        // Copies of the passphrase that can't be wiped by hand (inside Android's text and
+        // Unicode code) wait in this process's memory for the garbage collector. Ending the
+        // process when the screen goes away frees them at once. Not mid-check: that finishes
+        // first, and the next stop ends it.
+        boolean picking = mPicking;
+        mPicking = false;
+        if (!busy && !picking && !isChangingConfigurations()) {
+            finishAndRemoveTask();
+            android.os.Process.killProcess(android.os.Process.myPid());
         }
     }
 
+    /** A keyfile picker is open over this screen: its result comes back here, so don't end. */
+    private boolean mPicking;
+
+    @Override
+    public void startActivityForResult(Intent intent, int request, Bundle options) {
+        mPicking = true;
+        super.startActivityForResult(intent, request, options);
+    }
+
     private void closeForm() {
-        if (mForm != null) mForm.clearKeyfiles();
+        if (mForm != null) mForm.wipeAll();
         mForm = null;
     }
 

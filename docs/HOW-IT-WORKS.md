@@ -62,7 +62,15 @@ The Secure Folder is Android's private profile (what Android calls Private Space
   storage stays locked until the credential is checked. Only the salt and the Argon2id settings are stored. Wrong tries are counted before
   each check and can delete the folder.
 - **Locks with the phone.** `private_space_auto_lock=0` stops the profile whenever the phone
-  locks, and stopping it evicts its key from memory.
+  locks, and stopping it evicts its key from memory. Stock Android keeps a private profile's key
+  loaded after a manual lock ("delayed locking", so biometrics can reopen it); AnonpheneOS turns
+  that off twice: for the private profile type in `UserTypeFactory` (scripts/apply.py), and with
+  GrapheneOS's own per-user switch `disallow_delayed_locking_on_user_stop`, which Secure Folder
+  sets for the folder. So Lock, a wrong passphrase and the phone locking all evict the key.
+- **Passphrase in memory.** It's compared and encoded from character arrays that are wiped, the
+  text fields are overwritten before they're cleared, and Secure Folder's process ends when its
+  screen goes away, so what Android's own text code copied goes with it. The keyboard app keeps
+  its own copies; that's outside Secure Folder's reach.
 - **Ways in.** `SecretCodeReceiver` takes any `*#*#…#*#*` code and compares it with your salted
   hash in constant time. The icon, the disguised icon and the Quick Settings tile are
   components that stay disabled until you switch them on.

@@ -69,7 +69,7 @@ Forensic tools that plug into a phone mostly need it to be in one of two states:
   guessing the phone's lock through the security chip.
 - **Unlocked at least once since the restart:** the main side's keys are in memory, so tools
   aim for this state. The Secure Folder is still locked whenever the phone is (it stops, and its
-  key leaves memory), so the folder stays out of reach.
+  key leaves memory, also when you lock it yourself), so the folder stays out of reach.
 
 To keep the main side out of reach too:
 

@@ -125,15 +125,36 @@ public final class FolderKey {
     }
 
     /**
+     * The passphrase as NFC UTF-8 bytes, encoded straight from the char array into one buffer
+     * that's wiped, so no String copy is left in memory. Only a passphrase that isn't already in
+     * NFC (rare: typed with separate combining accents) goes through Java's normalizer, whose
+     * String result can't be wiped.
+     */
+    static byte[] utf8Nfc(char[] passphrase) {
+        CharBuffer in = CharBuffer.wrap(passphrase);
+        String nfc = null;
+        if (!Normalizer.isNormalized(in, Normalizer.Form.NFC)) {
+            nfc = Normalizer.normalize(in, Normalizer.Form.NFC);
+            in = CharBuffer.wrap(nfc);
+        }
+        ByteBuffer out = ByteBuffer.allocate(in.remaining() * 3 + 1);
+        java.nio.charset.CharsetEncoder enc = StandardCharsets.UTF_8.newEncoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE);
+        enc.encode(in, out, true);
+        enc.flush(out);
+        byte[] p = new byte[out.position()];
+        System.arraycopy(out.array(), 0, p, 0, p.length);
+        Arrays.fill(out.array(), (byte) 0);
+        return p;
+    }
+
+    /**
      * The folder's credential, as 64 ASCII hex digits. The caller wipes the passphrase it
      * passed and the returned array when done.
      */
     public static byte[] credential(char[] passphrase, List<byte[]> keyfileDigests, Params params) {
-        String nfc = Normalizer.normalize(CharBuffer.wrap(passphrase), Normalizer.Form.NFC);
-        ByteBuffer enc = StandardCharsets.UTF_8.encode(CharBuffer.wrap(nfc));
-        byte[] p = new byte[enc.remaining()];
-        enc.get(p);
-        if (enc.hasArray()) Arrays.fill(enc.array(), (byte) 0);
+        byte[] p = utf8Nfc(passphrase);
         byte[] k = combineKeyfiles(keyfileDigests);
         byte[] tag = null;
         try {

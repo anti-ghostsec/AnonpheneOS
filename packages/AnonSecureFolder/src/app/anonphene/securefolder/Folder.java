@@ -67,6 +67,14 @@ final class Folder {
     private static final String KEY_PENDING = "anon_folder_key_pending";
     private static final String KEY_WRONG = "anon_folder_wrong_tries";
     private static final String KEY_WIPE_AFTER = "anon_folder_wipe_after";
+    /**
+     * GrapheneOS's per-user switch: when the profile stops (the folder locks), its storage key is
+     * evicted at once. Without it, Android keeps a private profile's key loaded after stopping it
+     * ("delayed locking", so biometrics can reopen it), and a locked folder stays readable from
+     * memory. AnonpheneOS also turns delayed locking off for private profiles in the system
+     * (scripts/apply.py), so this holds even if the switch is changed.
+     */
+    private static final String DISALLOW_DELAYED_LOCKING = "disallow_delayed_locking_on_user_stop";
     // Where earlier versions kept them, in this app's own preferences; moved on first use.
     private static final String OLD_PARAMS = "key_params", OLD_WRONG = "wrong_tries",
             OLD_WIPE_AFTER = "wipe_after";
@@ -312,6 +320,10 @@ final class Folder {
      */
     private static ContentResolver store(Context ctx, UserHandle folder) {
         ContentResolver st = ctx.createContextAsUser(folder, 0).getContentResolver();
+        // Set for every folder, including ones made before this was added.
+        if (Settings.Secure.getInt(st, DISALLOW_DELAYED_LOCKING, 0) != 1) {
+            Settings.Secure.putInt(st, DISALLOW_DELAYED_LOCKING, 1);
+        }
         SharedPreferences old = prefs(ctx);
         if (old.contains(OLD_PARAMS) || old.contains(OLD_WRONG) || old.contains(OLD_WIPE_AFTER)) {
             boolean moved = true;
