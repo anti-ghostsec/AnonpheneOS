@@ -30,7 +30,13 @@ been flashed.
   visible from the root namespace (Wi-Fi's driver library), `export_cflags`; plus the `mkdir`
   module type in `vendor/anonphene/build/soong`.
 
-Not done yet: extracting the proprietary files, then the full build, and finding what
+Proprietary files: `scripts/build-host-tools.sh` builds what extraction needs (lz4,
+fsck.erofs, protoc) from the tree's source. genevn's stock firmware (U1TGNS34.42-86-2-38,
+Android 14) unpacks fully, but LineageOS's shared sm7435 list is pinned to avatrn's Android 16
+firmware (W1UANS36H.29-25-2-6): 8 of its files aren't in genevn's firmware, and its IMS patch
+targets avatrn's IMS app. So extraction needs that firmware too, or lists adapted to genevn's own.
+
+Not done yet: finishing extraction, then the full build, and finding what
 GrapheneOS's stricter build and SELinux policy reject. The board layer drops the device tree's `printk.devkmsg=on` and 1 MB
 kernel log buffer.
 
