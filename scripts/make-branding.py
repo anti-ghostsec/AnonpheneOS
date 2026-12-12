@@ -37,8 +37,8 @@ TAN_D, TAN_L = "#bc5a32", "#d26a3f"      # tan markings, shadow and light side
 COAT_D, COAT_L = "#3c444c", "#4a535c"    # black coat, as dark slate
 BODY = [
     # the round backing, like the cat's
-    ("circle", (256, 296, 156), "#56616c", True),
-    ("halfdisc", (256, 296, 156), "#4b5560", False),
+    ("circle", (256, 300, 162), "#56616c", True),
+    ("halfdisc", (256, 300, 162), "#4b5560", False),
     # cropped ears: slate outside, tan inside
     ("polygon", "146,236 118,52 222,150", COAT_D, True),
     ("polygon", "156,196 130,92 198,152", TAN_D, True),
@@ -67,6 +67,7 @@ BODY = [
     ("polyline", "256,302 256,316", None, True),
     ("polyline", "238,314 247,324 256,316 265,324 274,314", None, True),
 ]
+BACKING, HEAD = BODY[:2], BODY[2:]
 # The parts that glow: the eyes.
 GLOWING = [
     ("polygon", "172,212 228,220 216,242 186,238", GLOW, False),
@@ -75,8 +76,17 @@ GLOWING = [
 TAG_KEYHOLE = []
 
 
-def svg_shape(kind, pts, fill, outlined):
-    edge = f' stroke="{LINE}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"' if outlined else ""
+# The head (all but the round backing) is drawn larger and centred, like the cat's head:
+# scaled by HEAD_SCALE about HEAD_PIVOT, then moved so the pivot lands on HEAD_CENTRE.
+HEAD_SCALE = 1.14
+HEAD_PIVOT = (256, 208)
+HEAD_CENTRE = (256, 250)
+HEAD_SVG = (f"translate({HEAD_CENTRE[0]},{HEAD_CENTRE[1]}) scale({HEAD_SCALE}) "
+            f"translate({-HEAD_PIVOT[0]},{-HEAD_PIVOT[1]})")
+
+
+def svg_shape(kind, pts, fill, outlined, sw=7):
+    edge = f' stroke="{LINE}" stroke-width="{sw:g}" stroke-linejoin="round" stroke-linecap="round"' if outlined else ""
     if kind == "circle":
         x, y, r = pts
         return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{fill}"{edge}/>'
@@ -102,12 +112,15 @@ def svg(disc=True, opacity=1.0, glow=5.0, glow_alpha=1.0):
     out.append(f'<g opacity="{opacity:.3f}">')
     if disc:
         out.append(f'<circle cx="256" cy="256" r="252" fill="{DISC}"/>')
-    out += [svg_shape(*s) for s in BODY]
+    sw = 7 / HEAD_SCALE    # edges as thick as the backing's
+    out += [svg_shape(*s) for s in BACKING]
+    out.append(f'<g transform="{HEAD_SVG}">')
+    out += [svg_shape(*s, sw=sw) for s in HEAD]
     out.append(f'<g filter="url(#glow)" opacity="{glow_alpha:.3f}">')
-    out += [svg_shape(*s) for s in GLOWING]
+    out += [svg_shape(*s, sw=sw) for s in GLOWING]
     out.append("</g>")
-    out += [svg_shape(*s) for s in TAG_KEYHOLE]
-    out.append("</g></svg>")
+    out += [svg_shape(*s, sw=sw) for s in TAG_KEYHOLE]
+    out.append("</g></g></svg>")
     return "\n".join(out) + "\n"
 
 
@@ -131,17 +144,25 @@ def vector():
            '    android:width="200dp"', '    android:height="200dp"',
            '    android:viewportWidth="512"', '    android:viewportHeight="512">',
            f'    <path android:fillColor="{DISC}" android:pathData="{vector_path("circle", (256, 256, 252))}"/>']
-    for kind, pts, fill, outlined in BODY + GLOWING + TAG_KEYHOLE:
+    head = False
+    for kind, pts, fill, outlined in BACKING + HEAD + GLOWING + TAG_KEYHOLE:
+        if not head and (kind, pts, fill, outlined) in HEAD:
+            head = True
+            out.append(f'    <group android:pivotX="{HEAD_PIVOT[0]}" android:pivotY="{HEAD_PIVOT[1]}"'
+                       f' android:scaleX="{HEAD_SCALE}" android:scaleY="{HEAD_SCALE}"'
+                       f' android:translateY="{HEAD_CENTRE[1] - HEAD_PIVOT[1]}">')
+        sw = f"{7 / HEAD_SCALE:.2f}" if head else "7"
         attrs = [f'android:pathData="{vector_path("polyline" if kind == "collar" else kind, pts)}"']
         if fill:
             attrs.append(f'android:fillColor="{fill}"')
         if outlined:
-            attrs += [f'android:strokeColor="{LINE}"', 'android:strokeWidth="7"',
+            attrs += [f'android:strokeColor="{LINE}"', f'android:strokeWidth="{sw}"',
                       'android:strokeLineJoin="round"', 'android:strokeLineCap="round"']
         if kind == "collar":
             attrs += [f'android:strokeColor="{GLOW}"', 'android:strokeWidth="9"',
                       'android:strokeLineJoin="round"', 'android:strokeLineCap="round"']
         out.append("    <path " + "\n        ".join(attrs) + "/>")
+    out.append("    </group>")
     out.append("</vector>")
     return "\n".join(out) + "\n"
 
