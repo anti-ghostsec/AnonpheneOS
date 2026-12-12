@@ -52,6 +52,8 @@ FILES = {
         "packages/modules/Connectivity/+/{ref}/service/src/com/android/server/ConnectivityService.java",
     "frameworks/base/services/core/java/com/android/server/pm/UserTypeFactory.java":
         "frameworks/base/+/{ref}/services/core/java/com/android/server/pm/UserTypeFactory.java",
+    "packages/apps/DocumentsUI/src/com/android/documentsui/picker/LastAccessedStorage.java":
+        "packages/apps/DocumentsUI/+/{ref}/src/com/android/documentsui/picker/LastAccessedStorage.java",
     "system/netd/server/FwmarkServer.cpp": "system/netd/+/{ref}/server/FwmarkServer.cpp",
     "packages/apps/Launcher3/src/com/android/launcher3/allapps/PrivateProfileManager.java":
         "packages/apps/Launcher3/+/{ref}/src/com/android/launcher3/allapps/PrivateProfileManager.java",

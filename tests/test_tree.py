@@ -98,11 +98,25 @@ class Privacy(unittest.TestCase):
     def test_trace_folders_live_in_ram(self):
         rc = (ROOT / "vendor/anonphene/init/anonphene.rc").read_text()
         for d in ("/data/tombstones", "/data/anr", "/data/system/dropbox", "/data/misc/logd",
-                  "/data/misc/perfetto-traces"):
+                  "/data/misc/perfetto-traces", "/data/misc/update_engine_log"):
             self.assertRegex(rc, rf"mount tmpfs tmpfs {re.escape(d)} ", d)
             self.assertIn(f"restorecon_recursive {d}", rc)
+        self.assertIn("exec - root root -- /system/bin/find /sys/fs/pstore -mindepth 1 -delete", rc)
+        te = (ROOT / "vendor/anonphene/sepolicy/anonphene.te").read_text()
+        self.assertIn("allow toolbox pstorefs:file { getattr unlink };", te)
+        self.assertEqual(te.count("update_engine_log_data_file"), 4)
         for level in "VDIWEFA":
             self.assertIn(f"on property:persist.log.tag={level}\n    setprop persist.log.tag S", rc)
+
+    def test_release_safety(self):
+        build = (ROOT / "scripts/build.sh").read_text()
+        self.assertIn("unset OFFICIAL_BUILD", build)   # no GrapheneOS updater
+        sign = (ROOT / "scripts/sign-gsi.sh").read_text()
+        self.assertIn('check-signed.py" "$signed" keys/gsi "$apksigner"', sign)
+        self.assertLess(sign.index("check-signed.py"), sign.index("img_from_target_files"))
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertNotIn("refs/heads/main", ci)
+        self.assertIn("sha256sum -c --strict", ci)
 
     def test_vpn_property_is_locked_down(self):
         te = (ROOT / "vendor/anonphene/sepolicy/anonphene.te").read_text()

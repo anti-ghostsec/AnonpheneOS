@@ -220,6 +220,20 @@ FILES = {
         "        <item>app.grapheneos.networklocation</item>\n"
         "    </string-array>\n"
         "</resources>\n"),
+    "packages/apps/DocumentsUI/src/com/android/documentsui/picker/LastAccessedStorage.java": (
+        "class LastAccessedStorage {\n"
+        "        @Override\n"
+        "        public void setLastAccessed(Activity activity, DocumentStack stack) {\n"
+        "            String packageName = Shared.getCallingPackageName(activity);\n"
+        "            LastAccessedProvider.setLastAccessed(activity.getContentResolver(), packageName, stack);\n"
+        "        }\n"
+        "\n"
+        "        @Override\n"
+        "        public void setLastAccessedToExternalApp(Activity activity) {\n"
+        "            final String packageName = Shared.getCallingPackageName(activity);\n"
+        "            final ContentValues values = new ContentValues();\n"
+        "        }\n"
+        "}\n"),
     "system/netd/server/FwmarkServer.cpp": (
         "#include <android-base/properties.h>\n"
         "namespace android {\n"
@@ -346,6 +360,9 @@ class Apply(unittest.TestCase):
             # Checked after the VPN-owner check, before the uid is returned.
             self.assertLess(cs.index("getOwnerUid() != mDeps.getCallingUid()"), cs.index("getUserHandleForUid(uid)"))
             self.assertLess(cs.index("getUserHandleForUid(uid)"), cs.index("        return uid;\n    }"))
+            last = (t / "packages/apps/DocumentsUI/src/com/android/documentsui/picker/LastAccessedStorage.java").read_text()
+            self.assertEqual(last.count('if ("app.anonphene.securefolder".equals(packageName)) return;'), 2)
+            self.assertLess(last.index("String packageName ="), last.index('"app.anonphene.securefolder"'))
             # Branding: the boot animation module, recovery, the wizard's logo, and text.
             self.assertIn('name: "grapheneos_bootanimation_zip"', (t / "branding/Android.bp").read_text())
             self.assertIn('"AnonpheneOS Recovery"', (t / "bootable/recovery/recovery.cpp").read_text())

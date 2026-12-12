@@ -17,15 +17,24 @@ jobs:
         run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
 
       # Android's system-API stubs and the emulator's public test key, from AOSP's own source
-      # server. The test key is public and is only ever used for emulator test builds.
+      # server at a fixed release tag, each checked against its known SHA-256: a changed or
+      # tampered file stops the build. The test key is public and is only ever used for
+      # emulator test builds.
       - name: Fetch AOSP system-API stubs and test key
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/aosp-bits"; mkdir -p "$d"
+          tag=android-15.0.0_r1
           get() { curl -sfL "https://android.googlesource.com/platform/$1?format=TEXT" | base64 -d > "$d/$2"; }
-          get "prebuilts/sdk/+/refs/heads/main/35/system/android.jar" system-android-35.jar
-          get "build/+/refs/heads/main/target/product/security/platform.pk8" platform.pk8
-          get "build/+/refs/heads/main/target/product/security/platform.x509.pem" platform.x509.pem
+          get "prebuilts/sdk/+/refs/tags/$tag/35/system/android.jar" system-android-35.jar
+          get "build/+/refs/tags/$tag/target/product/security/platform.pk8" platform.pk8
+          get "build/+/refs/tags/$tag/target/product/security/platform.x509.pem" platform.x509.pem
+          (cd "$d" && sha256sum -c --strict - <<'SUMS'
+          ec648d55442d0a4b465c129ce124200a6ca7ce25351beacb96047739114058e4  system-android-35.jar
+          1ad8ef556870edb70f69a9d3c112544c07de5162ba440d84d33f8bb0c5962875  platform.pk8
+          9837de028f460c35cc8d3fa45f14eecce30f6fbfe4b93d399aef1acb80c20d14  platform.x509.pem
+          SUMS
+          )
           echo "ANONPHENE_SYSTEM_JAR=$d/system-android-35.jar" >> "$GITHUB_ENV"
           echo "AOSP_BITS=$d" >> "$GITHUB_ENV"
 

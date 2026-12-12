@@ -133,4 +133,7 @@ needs an AnonpheneOS image (emulator or phone). Checks for each step:
 - **Step 2:** with VPN A on the main side and B in the folder, a folder app's IP is B's. B's server
   sees connections from A's IP. Capturing traffic on the phone's real interface shows only A's
   tunnel. With A stopped, the folder is offline.
+- **Step 2, reconnects:** with B's tunnel up, restart A so it comes back as a new network. B's
+  old connection must fail (not appear on the real interface), and B must reconnect through the
+  new A. Repeat with A switched off for good: nothing from B on the real interface.
 - **Step 3:** two apps on one side assigned to different VPNs show different IPs at the same time.

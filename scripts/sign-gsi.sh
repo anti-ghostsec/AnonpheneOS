@@ -19,6 +19,7 @@
 # vbmeta.img from gsi-img.zip as docs/DEVICES.md describes.
 set -euo pipefail
 
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 src=$(cd "${1:?source dir}" && pwd)
 cd "$src"
 
@@ -41,8 +42,11 @@ sign_args=$(awk '/^sign_target_files_apks /{f=1} f{print} f && !/\\$/{exit}' scr
 [[ $sign_args == sign_target_files_apks* && $sign_args == *--extra_apks* ]] \
     || { echo "sign-gsi: can't find the signing command in script/generate-release.sh" >&2; exit 1; }
 # Variables that command uses, set earlier in the same script.
-AVB_ALGORITHM=$(sed -n 's/^AVB_ALGORITHM=\([A-Z0-9_]*\)$/\1/p' script/generate-release.sh | head -n1)
-[[ -n $AVB_ALGORITHM ]] || { echo "sign-gsi: can't find AVB_ALGORITHM in script/generate-release.sh" >&2; exit 1; }
+# Exactly one plain assignment, or we stop: a second (say, per device) would make picking one a guess.
+mapfile -t algos < <(sed -n 's/^AVB_ALGORITHM=\([A-Z0-9_]*\)$/\1/p' script/generate-release.sh)
+(( ${#algos[@]} == 1 )) && [[ -n ${algos[0]} ]] \
+    || { echo "sign-gsi: expected one AVB_ALGORITHM=... in script/generate-release.sh, found ${#algos[@]}" >&2; exit 1; }
+AVB_ALGORITHM=${algos[0]}
 
 # Decrypted keys live only in RAM and are removed on exit.
 KEY_DIR=$(mktemp -d /dev/shm/anonphene-sign.XXXXXXXXXX)
@@ -50,7 +54,7 @@ trap 'rm -rf "$KEY_DIR"' EXIT
 cp keys/gsi/* "$KEY_DIR"
 script/decrypt-keys "$KEY_DIR"
 
-export PATH="$src/out/host/linux-x86/bin:$src/prebuilts/build-tools/linux-x86/bin:$src/prebuilts/build-tools/path/linux-x86:$PATH"
+export PATH="$src/out/host/linux-x86/bin:$src/prebuilts/sdk/tools/linux/bin:$src/prebuilts/jdk/jdk21/linux-x86/bin:$src/prebuilts/build-tools/linux-x86/bin:$src/prebuilts/build-tools/path/linux-x86:$PATH"
 out=releases/gsi
 mkdir -p "$out"
 signed=$out/gsi-signed-target_files.zip
@@ -68,6 +72,16 @@ if [[ -n $bad ]]; then
     rm -f "$signed"
     echo "sign-gsi: these are still signed with keys that aren't yours; no images made:" >&2
     echo "$bad" | sort -u >&2
+    exit 1
+fi
+
+# The lists above say what each file should be signed with; this reads what each one actually
+# is signed with and compares it with your certificates.
+apksigner=$(command -v apksigner || true)
+[[ -n $apksigner ]] || { rm -f "$signed"; echo "sign-gsi: apksigner not found to check signatures" >&2; exit 1; }
+if ! python3 "$here/check-signed.py" "$signed" keys/gsi "$apksigner"; then
+    rm -f "$signed"
+    echo "sign-gsi: some files aren't signed with your keys; no images made" >&2
     exit 1
 fi
 

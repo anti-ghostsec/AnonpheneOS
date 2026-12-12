@@ -20,7 +20,7 @@ import java.util.ArrayList;
 
 /**
  * Runs in the receiving user and saves each item into Downloads/Secure Folder (inside the folder)
- * or Downloads/From Secure Folder (outside). Copies are made straight from the sender's stream:
+ * or Downloads/Received (outside). Copies are made straight from the sender's stream:
  * nothing is staged in a cache on either side.
  */
 public class ReceiveActivity extends Activity {
@@ -30,7 +30,8 @@ public class ReceiveActivity extends Activity {
         super.onCreate(b);
         ArrayList<Uri> items = getIntent().getParcelableArrayListExtra(Forwarder.EXTRA_ITEMS);
         CharSequence text = getIntent().getCharSequenceExtra(android.content.Intent.EXTRA_TEXT);
-        String folder = "Download/" + (Folder.isInside(this) ? "Secure Folder" : "From Secure Folder");
+        // Outside, the name doesn't say a Secure Folder exists.
+        String folder = "Download/" + (Folder.isInside(this) ? "Secure Folder" : "Received");
         ContentResolver cr = getContentResolver();
         new Thread(() -> {
             int saved = 0;

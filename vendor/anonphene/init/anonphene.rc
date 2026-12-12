@@ -5,25 +5,31 @@
 # when, which used the camera, microphone or location, per-app battery and data
 # use, statsd's metrics, memory dumps), are emptied and then covered by a small
 # RAM filesystem at every boot, so whatever is written there is gone at power off.
+# The kernel's copy of the last boot's console (pstore) and update_engine's logs go too.
 
 on post-fs-data
     # Empty what an older build or a crash before this point left behind.
-    exec - root root -- /system/bin/rm -rf /data/tombstones /data/anr /data/system/dropbox /data/misc/logd /data/misc/perfetto-traces /data/misc/bootstat /data/user_de/0/com.android.shell/files/bugreports /data/misc/profiling /data/system/procstats /data/system/graphicsstats /data/system/usagestats /data/system_de/usagestats /data/system/anon-usagestats /data/system/appops /data/system/battery-history /data/system/batterystats.bin /data/system/batterystats-checkin.bin /data/system/batterystats-daily.xml /data/system/heapdump /data/system/netstats /data/misc/apexdata/com.android.tethering/netstats /data/misc/stats-data /data/misc/stats-active-metric /data/misc/stats-metadata /data/misc/train-info
+    exec - root root -- /system/bin/rm -rf /data/tombstones /data/anr /data/system/dropbox /data/misc/logd /data/misc/perfetto-traces /data/misc/bootstat /data/user_de/0/com.android.shell/files/bugreports /data/misc/profiling /data/system/procstats /data/system/graphicsstats /data/system/usagestats /data/system_de/usagestats /data/system/anon-usagestats /data/system/appops /data/system/battery-history /data/system/batterystats.bin /data/system/batterystats-checkin.bin /data/system/batterystats-daily.xml /data/system/heapdump /data/system/netstats /data/misc/apexdata/com.android.tethering/netstats /data/misc/stats-data /data/misc/stats-active-metric /data/misc/stats-metadata /data/misc/train-info /data/misc/update_engine_log
+    # The previous boot's kernel console and crash records, kept in RAM across a restart.
+    exec - root root -- /system/bin/find /sys/fs/pstore -mindepth 1 -delete
     mkdir /data/tombstones 0771 system system
     mkdir /data/anr 0775 system system
     mkdir /data/system/dropbox 0700 system system
     mkdir /data/misc/logd 0750 logd log
     mkdir /data/misc/perfetto-traces 0773 root shell
+    mkdir /data/misc/update_engine_log 02750 root update_engine_log
     mount tmpfs tmpfs /data/tombstones nosuid nodev noexec size=1m,mode=0771,uid=1000,gid=1000
     mount tmpfs tmpfs /data/anr nosuid nodev noexec size=1m,mode=0775,uid=1000,gid=1000
     mount tmpfs tmpfs /data/system/dropbox nosuid nodev noexec size=1m,mode=0700,uid=1000,gid=1000
     mount tmpfs tmpfs /data/misc/logd nosuid nodev noexec size=64k,mode=0750,uid=1036,gid=1007
     mount tmpfs tmpfs /data/misc/perfetto-traces nosuid nodev noexec size=64k,mode=0773,uid=0,gid=2000
+    mount tmpfs tmpfs /data/misc/update_engine_log nosuid nodev noexec size=1m,mode=02750,uid=0,gid=1096
     restorecon_recursive /data/tombstones
     restorecon_recursive /data/anr
     restorecon_recursive /data/system/dropbox
     restorecon_recursive /data/misc/logd
     restorecon_recursive /data/misc/perfetto-traces
+    restorecon_recursive /data/misc/update_engine_log
 
     # Usage history, in RAM.
     #   anon-usagestats  which app was used and when (UsageStatsService, hooked by apply.py)

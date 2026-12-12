@@ -862,11 +862,38 @@ def hook_branding_text(tree):
     return changed
 
 
+def hook_picker_no_last_dir(tree):
+    """DocumentsUI doesn't remember the folder Secure Folder last picked a keyfile from, so the
+    file picker never reopens there or keeps where your keyfiles are."""
+    p = tree / "packages/apps/DocumentsUI/src/com/android/documentsui/picker/LastAccessedStorage.java"
+    if not p.exists():
+        raise HookError(f"missing {p.relative_to(tree)}")
+    s = p.read_text()
+    if f"{MARK}: no remembered folder" in s:
+        return {}
+    heads = ["public void setLastAccessed(Activity activity, DocumentStack stack) {",
+             "public void setLastAccessedToExternalApp(Activity activity) {"]
+    for h in heads:
+        if s.count(h) != 1:
+            raise HookError(f"LastAccessedStorage.java: {h!r} not found once")
+        at = s.index(h) + len(h)
+        nl = s.index("\n", at)
+        decl = s.find("Shared.getCallingPackageName(activity);", nl)
+        end = s.index("\n", decl) if decl >= 0 else -1
+        if decl < 0 or s.find("}", nl, decl) >= 0:
+            raise HookError("LastAccessedStorage.java: calling package not read first")
+        line = s[s.rfind("\n", 0, decl) + 1:decl]
+        ind = line[:len(line) - len(line.lstrip())]
+        s = (s[:end + 1] + f"{ind}// {MARK}: no remembered folder for Secure Folder's keyfiles.\n"
+             f'{ind}if ("app.anonphene.securefolder".equals(packageName)) return;\n' + s[end + 1:])
+    return {p: s}
+
+
 HOOKS = [hook_product, hook_settings, hook_hide_people, hook_share_list, hook_share_tabs,
          hook_folder_gate, hook_launcher, hook_phone_number, hook_phone_blank, hook_mobile_data,
          hook_vpn_folder, hook_vpn_owner_uid, hook_vpn_netd, hook_usage_ram,
          hook_hide_folder_app, hook_private_lock, hook_bootanimation, hook_recovery_title,
-         hook_setupwizard_icon, hook_branding_text]
+         hook_setupwizard_icon, hook_branding_text, hook_picker_no_last_dir]
 
 
 OURS = ".anonphene-copy"

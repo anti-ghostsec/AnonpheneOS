@@ -15,6 +15,9 @@
 set -euo pipefail
 
 target=${1:?a Pixel codename, gsi or emulator}
+# OFFICIAL_BUILD adds GrapheneOS's updater, which checks GrapheneOS's release server; an
+# AnonpheneOS phone never contacts it.
+unset OFFICIAL_BUILD
 tag=${2:?GrapheneOS release tag}
 src=${3:-$HOME/anonphene-src}
 here=$(cd "$(dirname "$0")/.." && pwd)

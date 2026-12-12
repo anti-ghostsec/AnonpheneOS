@@ -86,6 +86,16 @@ public class PrivacyActivity extends Activity {
     private void rebuild() {
         ShareList sl = Store.shareList(this);
         mRows.clear();
+        // On a phone whose bootloader is unlocked (every GSI, or a Pixel left unlocked), say what
+        // that costs, first thing.
+        if (!"green".equals(SystemProperties.get("ro.boot.verifiedbootstate", ""))) {
+            mRows.add(new Row(getString(R.string.unlocked_warning), getString(R.string.unlocked_warning_summary),
+                    () -> new AlertDialog.Builder(this)
+                            .setTitle(R.string.unlocked_warning)
+                            .setMessage(R.string.unlocked_warning_detail)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()));
+        }
         java.util.Set<String> any = sl.ruleFor(null);
         mRows.add(new Row(getString(R.string.share_all),
                 any == null ? getString(R.string.share_all_summary_off)

@@ -88,7 +88,7 @@ dialer code.
 - **Locks with the phone.** When the phone locks, the folder stops and its key leaves memory.
   Its notifications stop with it. ⋮ → Lock now locks it at once.
 - **Moving files.** Inside the folder, share to *Outside Secure Folder* to save into the main
-  side's `Download/From Secure Folder`. Outside, share to *Into Secure Folder* (unlock the folder
+  side's `Download/Received` (a name that doesn't give the folder away). Outside, share to *Into Secure Folder* (unlock the folder
   first) to save into the folder's `Download/Secure Folder`.
 - **Deleting it** (⋮ → Delete Secure Folder) removes its apps and files and erases its key.
 
@@ -223,5 +223,12 @@ resources, the no-logs settings, and a scan for private details.
   unencrypted by the folder's key (it's still covered by the phone's own encryption).
 - **The dialer code needs a dialer that sends secret codes.** The included one does; some
   third-party dialers don't.
-- **No update server yet.** Updates mean building and flashing a new image.
+- **No update server yet.** Updates mean building and flashing a new image. GrapheneOS's own
+  updater isn't built in (it would check GrapheneOS's release server for nothing).
+- **Two VPN details need a device test.** A folder VPN's connection made while the main VPN was
+  one network keeps that network's mark when the main VPN reconnects as another; Android's
+  routing rules send packets marked for a network that's gone nowhere (they're dropped, not sent
+  bare), and VPN apps reconnect on network changes. Binding a socket straight to a network
+  interface (`SO_BINDTODEVICE`) would skip the routing, but needs `CAP_NET_RAW`, which no app
+  has. `scripts/check-device.sh` and the VPN tests in docs/design/VPN.md cover these on a phone.
 

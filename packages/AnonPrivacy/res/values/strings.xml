@@ -49,4 +49,7 @@
     <string name="folder_vpn">Secure Folder uses the main VPN</string>
     <string name="folder_vpn_on">On: the folder goes through your VPN, and a VPN or Tor inside it goes through your VPN too</string>
     <string name="folder_vpn_off">Off: the folder has its own route; with no VPN inside it, it goes straight out</string>
+    <string name="unlocked_warning">⚠ This phone\'s bootloader is unlocked</string>
+    <string name="unlocked_warning_summary">Someone with your phone could install a changed system without you noticing. Tap to see what that means.</string>
+    <string name="unlocked_warning_detail">AnonpheneOS can only run on this phone with its bootloader unlocked, and most phones won\'t start with it locked again. So someone who gets hold of your phone could install a changed system, for example one that records your PIN or passphrase, and the phone wouldn\'t warn you.\n\nWhat still holds: your files are encrypted, and the Secure Folder can\'t be opened without its passphrase and keyfiles, even by copying the phone\'s storage. Many phones guard keys less well than a Pixel, so use a long passphrase.\n\nKeep the phone with you. If it\'s been out of your hands, don\'t trust it with anything secret until you\'ve reinstalled AnonpheneOS.</string>
 </resources>

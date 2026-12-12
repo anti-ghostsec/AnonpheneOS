@@ -11,6 +11,7 @@ allow init {
     bootstat_data_file
     stats_data_file
     apex_tethering_data_file
+    update_engine_log_data_file
 }:dir mounton;
 allow init tmpfs:dir relabelfrom;
 allow init {
@@ -24,6 +25,7 @@ allow init {
     bootstat_data_file
     stats_data_file
     apex_tethering_data_file
+    update_engine_log_data_file
 }:dir relabelto;
 
 # Before mounting, init's `rm -rf` (run as toolbox) empties what an older build or a crash left
@@ -39,6 +41,7 @@ allow toolbox {
     bootstat_data_file
     stats_data_file
     apex_tethering_data_file
+    update_engine_log_data_file
 }:dir { rmdir rw_dir_perms };
 allow toolbox {
     tombstone_data_file
@@ -50,7 +53,12 @@ allow toolbox {
     bootstat_data_file
     stats_data_file
     apex_tethering_data_file
+    update_engine_log_data_file
 }:file { getattr unlink };
+
+# The previous boot's kernel console and crash records (pstore) are deleted at boot.
+allow toolbox pstorefs:dir { r_dir_perms write remove_name };
+allow toolbox pstorefs:file { getattr unlink };
 
 # Secure Folder VPN chaining (docs/design/VPN.md): system_server publishes which VPN carries
 # the folder VPN's tunnel; netd reads it for VPN apps' protected sockets. Nobody else may.
