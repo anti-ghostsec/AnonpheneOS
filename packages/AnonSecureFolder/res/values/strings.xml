@@ -20,6 +20,7 @@ Next you\'ll choose its passphrase and, if you like, keyfiles.</string>
     <string name="way_icon">Secure Folder icon in the app drawer</string>
     <string name="way_disguise">Disguised icon (\"Tools\")</string>
     <string name="way_tile">Quick Settings tile (\"Tools\")</string>
+    <string name="way_share">\"Into Secure Folder\" in the share sheet</string>
     <string name="way_code">Dialer code</string>
     <string name="set_code">Choose a dialer code</string>
     <string name="set_code_body">4 to 16 digits. Dial *#*#code#*#* to open the folder. The code is stored only as a salted hash.</string>

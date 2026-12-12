@@ -415,15 +415,15 @@ public class FolderActivity extends Activity {
                 + (Folder.hasCode(this) ? "*#*#····#*#*" : getString(R.string.code_off));
         CharSequence[] items = {
                 getString(R.string.way_icon), getString(R.string.way_disguise),
-                getString(R.string.way_tile), code};
-        Folder.Way[] ways = {Folder.Way.ICON, Folder.Way.DISGUISE, Folder.Way.TILE};
+                getString(R.string.way_tile), getString(R.string.way_share), code};
+        Folder.Way[] ways = {Folder.Way.ICON, Folder.Way.DISGUISE, Folder.Way.TILE, Folder.Way.SHARE};
         boolean[] on = {
                 Folder.isOn(this, ways[0]), Folder.isOn(this, ways[1]),
-                Folder.isOn(this, ways[2]), Folder.hasCode(this)};
+                Folder.isOn(this, ways[2]), Folder.isOn(this, ways[3]), Folder.hasCode(this)};
         new AlertDialog.Builder(this)
                 .setTitle(R.string.ways_in)
                 .setMultiChoiceItems(items, on, (d, w, checked) -> {
-                    if (w < 3) {
+                    if (w < ways.length) {
                         Folder.set(this, ways[w], checked);
                     } else if (checked) {
                         d.dismiss();

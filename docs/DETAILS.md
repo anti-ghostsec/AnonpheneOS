@@ -31,7 +31,7 @@ adds:
   Files can be shredded (overwritten, deleted, then the free space trimmed), and the photo trash
   is emptied at every boot instead of after 30 days.
 - **Lighter.** Screensavers, live wallpapers, printing and system tracing are left out, and no
-  system app of AnonpheneOS's own has internet access.
+  system app of AnonpheneOS's own has internet access, except the small update checker.
 
 > **Heads up:** AnonpheneOS is an independent project and isn't affiliated with or endorsed by
 > GrapheneOS. It hasn't been audited by an independent security firm, and it hasn't been run
@@ -83,7 +83,8 @@ dialer code.
   How this compares with VeraCrypt, and what it means against quantum computers and forensic
   tools: [docs/SECURITY.md](docs/SECURITY.md).
 - **Ways in** (⋮ → Ways in): dial `*#*#<your code>#*#*`; a *Secure Folder* icon; a disguised
-  *Tools* icon; a *Tools* Quick Settings tile. Only the dialer code is on at first. Your code is
+  *Tools* icon; a *Tools* Quick Settings tile; *Into Secure Folder* in the share sheet. Only
+  the dialer code is on at first. Your code is
   stored as a salted hash, and any other code does nothing, so the dialer doesn't show whether a
   folder exists.
 - **Its own grid of apps.** The main launcher never shows them: no work-style tab, no Private
@@ -91,7 +92,7 @@ dialer code.
 - **Locks with the phone.** When the phone locks, the folder stops and its key leaves memory.
   Its notifications stop with it. ⋮ → Lock now locks it at once.
 - **Moving files.** Inside the folder, share to *Outside Secure Folder* to save into the main
-  side's `Download/Received` (a name that doesn't give the folder away). Outside, share to *Into Secure Folder* (unlock the folder
+  side's `Download/Received` (a name that doesn't give the folder away). Outside, share to *Into Secure Folder* (switch it on under Ways in, and unlock the folder
   first) to save into the folder's `Download/Secure Folder`.
 - **Deleting it** (⋮ → Delete Secure Folder) removes its apps and files and erases its key.
 

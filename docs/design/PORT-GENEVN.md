@@ -101,7 +101,7 @@ sizes. Proprietary files: `vendor/motorola/genevn` and `vendor/motorola/sm7435-c
     5.10 lacks the underlying feature;
   - Google's `android12-5.10` security backports, merged as they land;
   - a hardened config: Clang CFI, shadow call stack, `init_on_alloc`/`init_on_free`, randomized
-    kernel stack offset, no unprivileged BPF or userfaultfd, no io_uring, no debugfs, kernel
+    kernel stack offset, no unprivileged BPF, no io_uring, debugfs that can't be mounted, kernel
     lockdown, and every module signed with our own key with signatures enforced (every module is
     built from source here; any prebuilt module from the stock firmware has to be replaced first).
   Moving this phone to a newer kernel would mean porting every Qualcomm driver for the chip; that

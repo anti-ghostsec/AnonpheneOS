@@ -67,9 +67,10 @@ option is on, it does nothing here).
 
 ## Signing
 
-Modules are signed with an AnonpheneOS key per phone family, made with the other release keys
-and never committed; `CONFIG_MODULE_SIG_KEY` points at it at build time. Unsigned modules,
-including any prebuilt from the stock firmware, won't load: each has to be built from source.
+`scripts/build-kernel.py` makes a new module signing key for each build and deletes it when
+the build ends, so there's no key to keep or leak, and only the modules built with that kernel
+load on it. Unsigned modules, including any prebuilt from the stock firmware, won't load: each
+has to be built from source.
 
 ## Releases
 

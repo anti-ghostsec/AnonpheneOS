@@ -428,13 +428,19 @@ final class Folder {
         ctx.getSystemService(LauncherApps.class).startMainActivity(c, folder, null, null);
     }
 
-    /** "Outside Secure Folder" is offered inside the folder, "Into Secure Folder" outside. */
+    /**
+     * "Outside Secure Folder" is offered inside the folder. "Into Secure Folder" on the main
+     * side names the folder in every share sheet, so it's a way in like the others: off until
+     * switched on ({@link Way#SHARE}), and off again when the folder is deleted.
+     */
     static void setShareTargets(Context ctx, UserHandle folder, boolean exists) {
         int on = PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
         int off = PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
         PackageManager mainPm = ctx.getPackageManager();
-        mainPm.setComponentEnabledSetting(new ComponentName(ctx, ShareInActivity.class),
-                exists ? on : off, PackageManager.DONT_KILL_APP);
+        if (!exists) {
+            mainPm.setComponentEnabledSetting(new ComponentName(ctx, ShareInActivity.class),
+                    off, PackageManager.DONT_KILL_APP);
+        }
         mainPm.setComponentEnabledSetting(new ComponentName(ctx, ShareOutActivity.class),
                 off, PackageManager.DONT_KILL_APP);
         if (exists) {
@@ -448,12 +454,13 @@ final class Folder {
 
     // ---- Ways in ----
 
-    enum Way { ICON, DISGUISE, TILE }
+    enum Way { ICON, DISGUISE, TILE, SHARE }
 
     static ComponentName componentOf(Context ctx, Way way) {
         switch (way) {
             case ICON: return new ComponentName(ctx.getPackageName(), ctx.getPackageName() + ".Icon");
             case DISGUISE: return new ComponentName(ctx.getPackageName(), ctx.getPackageName() + ".Disguise");
+            case SHARE: return new ComponentName(ctx, ShareInActivity.class);
             default: return new ComponentName(ctx, FolderTile.class);
         }
     }

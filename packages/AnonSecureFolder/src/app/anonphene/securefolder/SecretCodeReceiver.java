@@ -15,6 +15,9 @@ import android.net.Uri;
 public class SecretCodeReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        // A protected broadcast: only the system can send it. Anything else aimed straight at
+        // this receiver (an app trying codes) is dropped before a code is compared.
+        if (!"android.telephony.action.SECRET_CODE".equals(intent.getAction())) return;
         Uri data = intent.getData();
         if (data == null || Folder.isInside(ctx)) return;
         String code = data.getHost();

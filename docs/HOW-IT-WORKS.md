@@ -73,10 +73,11 @@ The Secure Folder is Android's private profile (what Android calls Private Space
   screen goes away, so what Android's own text code copied goes with it. The keyboard app keeps
   its own copies; that's outside Secure Folder's reach.
 - **Ways in.** `SecretCodeReceiver` takes any `*#*#…#*#*` code and compares it with your salted
-  hash in constant time. The icon, the disguised icon and the Quick Settings tile are
-  components that stay disabled until you switch them on.
+  hash in constant time, and only when the system's own secret-code broadcast brings it. The
+  icon, the disguised icon, the Quick Settings tile and the *Into Secure Folder* share target
+  are components that stay disabled until you switch them on.
 - **Moving files.** `ShareOutActivity` is enabled only inside the folder and `ShareInActivity`
-  only outside. Each hands the shared items to `ReceiveActivity` in the other user with
+  only outside, once you switch it on. Each hands the shared items to `ReceiveActivity` in the other user with
   one-time read access, and it saves them into that user's Downloads. Nothing is staged in a
   cache on either side.
 - **Deleting.** `removeUser` removes the profile; vold securely discards its key blobs, so a
