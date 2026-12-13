@@ -1,11 +1,10 @@
 # Port plan: Moto G Stylus 5G (2023), genevn
 
-**Status (2026-12-12):** the kernel is AnonpheneOS's own and hardened
+**Status (2026-12-13):** the kernel is AnonpheneOS's own and hardened
 ([KERNEL.md](KERNEL.md)) and builds in full: full LTO, CFI, 384 signed modules, merged device
 trees. The proprietary files extract from genevn's own stock firmware (U1TGNS34.42-86-2-38),
-and every module they need now resolves, with the libraries LineageOS ships as prebuilts built
-from source instead. A full `m nothing` hasn't finished yet: Soong's analysis of the whole
-product needs about 19 GB of RAM. Nothing has been flashed.
+and `m nothing` passes: Soong and Make accept the whole product. Soong's analysis of it needs
+about 19 GB of RAM. Next: compiling, then the full build. Nothing has been flashed.
 
 ## How the build is wired
 
@@ -52,6 +51,10 @@ Left out on purpose, for privacy:
   shipped, `izat.conf` disables it, and `gps.conf` no longer takes time from Qualcomm's NTP
   server. GPS works without it; a cold first fix takes longer.
 - **Wi-Fi Display (Miracast)**: its system and vendor parts, HALs and the framework settings.
+- **eSIM**: Google's eSIM manager (EuiccGoogle), Motorola's wrapper for it and the eSIM
+  feature flag. It needs Google Play services and would run Google's code with privileged
+  phone access. Physical SIMs work; an open-source eSIM manager (such as OpenEUICC) is the
+  way to bring eSIM back.
 - QSPA, and the framework manifest that declared the removed services.
 
 Built from source where LineageOS uses prebuilts (in `vendor/anonphene/compat/` or pinned in

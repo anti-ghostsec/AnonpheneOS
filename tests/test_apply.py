@@ -460,6 +460,7 @@ class Apply(unittest.TestCase):
             self.assertLess(last.index("String packageName ="), last.index('"app.anonphene.securefolder"'))
             # Branding: the boot animation module, recovery, the wizard's logo, and text.
             self.assertIn('name: "grapheneos_bootanimation_zip"', (t / "branding/Android.bp").read_text())
+            self.assertIn("enabled: false", (t / "branding/Android.bp").read_text())
             self.assertIn('"AnonpheneOS Recovery"', (t / "bootable/recovery/recovery.cpp").read_text())
             self.assertEqual((t / "packages/apps/SetupWizard2/res/drawable/grapheneos_icon.xml").read_text(),
                              (apply.HERE / "vendor/anonphene/branding/setupwizard_icon.xml").read_text())

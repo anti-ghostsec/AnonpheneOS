@@ -774,23 +774,32 @@ def hook_private_lock(tree):
 
 
 def hook_bootanimation(tree):
-    """branding/Android.bp: GrapheneOS's boot animation module gets another name, so the
-    products' "bootanimation_zip" is AnonpheneOS's (vendor/anonphene/branding)."""
+    """branding/Android.bp: GrapheneOS's boot animation module gets another name and is switched
+    off, so the products' "bootanimation_zip" is AnonpheneOS's (vendor/anonphene/branding) and
+    nothing else installs a product/media/bootanimation.zip (Make writes install rules for every
+    enabled module, used or not, and two for one file stop the build)."""
     p = tree / "branding/Android.bp"
     if not p.exists():
         raise HookError(f"missing {p.relative_to(tree)}")
     s = p.read_text()
-    if f"{MARK}: AnonpheneOS's boot animation" in s:
+    renamed = 'name: "grapheneos_bootanimation_zip",'
+    off = f"enabled: false, // {MARK}: only AnonpheneOS's boot animation is installed"
+    if off in s:
         return {}
-    old = 'name: "bootanimation_zip",'
-    if s.count(old) != 1:
-        raise HookError('branding/Android.bp: name: "bootanimation_zip" not found once')
-    at = s.index(old)
-    line = s.rfind("\n", 0, at) + 1
-    ind = s[line:at]
-    new = (f"// {MARK}: AnonpheneOS's boot animation (vendor/anonphene/branding) takes this name.\n"
-           f'{ind}name: "grapheneos_bootanimation_zip",')
-    return {p: s[:at] + new + s[at + len(old):]}
+    if renamed not in s:
+        old = 'name: "bootanimation_zip",'
+        if s.count(old) != 1:
+            raise HookError('branding/Android.bp: name: "bootanimation_zip" not found once')
+        at = s.index(old)
+        ind = s[s.rfind("\n", 0, at) + 1:at]
+        s = s[:at] + (f"// {MARK}: AnonpheneOS's boot animation (vendor/anonphene/branding) "
+                      f"takes this name.\n{ind}{renamed}") + s[at + len(old):]
+    if s.count(renamed) != 1:
+        raise HookError(f"branding/Android.bp: {renamed} not found once")
+    at = s.index(renamed)
+    ind = s[s.rfind("\n", 0, at) + 1:at]
+    at += len(renamed)
+    return {p: s[:at] + f"\n{ind}{off}" + s[at:]}
 
 
 def hook_recovery_title(tree):

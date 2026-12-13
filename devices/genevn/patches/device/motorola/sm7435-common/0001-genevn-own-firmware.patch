@@ -11,6 +11,9 @@ LineageOS pins the shared sm7435 list to avatrn's Android 16 firmware. Against g
 - GPS: xtra-daemon is left out (it downloads assistance data from Qualcomm's xtracloud.net and
   links QCC's file agent) and disabled in izat.conf; gps.conf no longer asks
   time.xtracloud.net for the time. GPS works without it; a cold first fix takes longer.
+- eSIM: Google's eSIM manager (EuiccGoogle) is left out, with MotoEuicc and the eSIM
+  feature flag. It needs Google Play services and would run Google's code with privileged
+  phone access. The physical SIM is unaffected; an open-source eSIM manager can come later.
 - QtiTelephony is in system_ext/app on genevn.
 - Blobs that link LineageOS's libgui_vendor are pointed at libgui, the same library here.
 - Vendor side: genevn's own emergency-number database updates (numbered ecc/*.sql, where
@@ -22,7 +25,7 @@ LineageOS pins the shared sm7435 list to avatrn's Android 16 firmware. Against g
   SGCMarkus and Cosmin Tanislav.
 
 diff --git a/common.mk b/common.mk
-index 5f1851c..a136ca5 100644
+index 5f1851c..fbecd9e 100644
 --- a/common.mk
 +++ b/common.mk
 @@ -122,7 +122,6 @@ PRODUCT_PACKAGES += \
@@ -33,7 +36,23 @@ index 5f1851c..a136ca5 100644
      libbatching \
      libgeofencing \
      libgnss \
-@@ -369,7 +368,6 @@ PRODUCT_COPY_FILES += \
+@@ -230,7 +229,6 @@ PRODUCT_COPY_FILES += \
+     frameworks/native/data/etc/android.hardware.opengles.aep.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.opengles.aep.xml \
+     frameworks/native/data/etc/android.hardware.se.omapi.uicc.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.se.omapi.uicc.xml \
+     frameworks/native/data/etc/android.hardware.telephony.cdma.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.cdma.xml \
+-    frameworks/native/data/etc/android.hardware.telephony.euicc.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.hardware.telephony.euicc.xml \
+     frameworks/native/data/etc/android.hardware.telephony.gsm.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.gsm.xml \
+     frameworks/native/data/etc/android.hardware.telephony.ims.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.telephony.ims.xml \
+     frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml \
+@@ -307,7 +305,6 @@ PRODUCT_PACKAGES += \
+     extphonelib-product \
+     extphonelib.xml \
+     extphonelib_product.xml \
+-    MotoEuicc \
+     MotoExtTelephony \
+     ims-ext-common \
+     ims_ext_common.xml \
+@@ -369,7 +366,6 @@ PRODUCT_COPY_FILES += \
      vendor/qcom/opensource/vibrator/excluded-input-devices.xml:$(TARGET_COPY_OUT_VENDOR)/etc/excluded-input-devices.xml
  
  # VINTF
@@ -443,7 +462,7 @@ index 0000000..91acf29
 +2.47.3
 +
 diff --git a/proprietary-files.txt b/proprietary-files.txt
-index d01b7c9..037d803 100644
+index d01b7c9..8729f94 100644
 --- a/proprietary-files.txt
 +++ b/proprietary-files.txt
 @@ -42,7 +42,6 @@ vendor/lib/rfsa/adsp/libhdr_skel.so
@@ -462,7 +481,7 @@ index d01b7c9..037d803 100644
  system_ext/lib64/vendor.qti.diaghal@1.0.so
  vendor/bin/diag-router
  vendor/etc/init/vendor.qti.diag.rc
-@@ -323,7 +321,6 @@ vendor/lib64/vendor.qti.hardware.dsp@1.0.so
+@@ -323,19 +321,13 @@ vendor/lib64/vendor.qti.hardware.dsp@1.0.so
  vendor/bin/hw/vendor.qti.esepowermanager@1.1-service
  vendor/etc/init/vendor.qti.esepowermanager@1.1-service.rc
  vendor/lib64/hw/vendor.qti.esepowermanager@1.1-impl.so
@@ -470,7 +489,11 @@ index d01b7c9..037d803 100644
  vendor/lib64/vendor.qti.esepowermanager@1.0.so
  vendor/lib64/vendor.qti.esepowermanager@1.1.so
  
-@@ -335,7 +332,6 @@ product/priv-app/EuiccGoogle/EuiccGoogle.apk;PRESIGNED
+-# Euicc
+-product/etc/permissions/privapp-permissions-com.google.android.euicc.xml
+-product/priv-app/EuiccGoogle/EuiccGoogle.apk;PRESIGNED
+-
+ # Fingerprint
  vendor/etc/vintf/manifest/manifest_IMoto_Fingerprint.xml
  
  # FM
@@ -478,7 +501,7 @@ index d01b7c9..037d803 100644
  system_ext/lib64/fm_helium.so
  system_ext/lib64/libfm-hci.so
  system_ext/lib64/vendor.qti.hardware.fm@1.0.so
-@@ -353,7 +349,6 @@ vendor/bin/engine-service
+@@ -353,7 +345,6 @@ vendor/bin/engine-service
  vendor/bin/garden_app
  vendor/bin/loc_launcher
  vendor/bin/lowi-server
@@ -486,7 +509,7 @@ index d01b7c9..037d803 100644
  vendor/etc/init/loc-launcher.rc
  vendor/etc/vintf/manifest/vendor.qti.gnss-service.xml
  vendor/lib64/libcdfw.so
-@@ -554,33 +549,6 @@ vendor/lib64/vendor.qti.hardware.alarm@1.0.so
+@@ -554,33 +545,6 @@ vendor/lib64/vendor.qti.hardware.alarm@1.0.so
  system_ext/etc/public.libraries-qti.txt
  vendor/etc/public.libraries.txt
  
@@ -520,7 +543,7 @@ index d01b7c9..037d803 100644
  # QCV
  vendor/bin/init.qti.qcv.sh
  vendor/etc/init/init.qti.qcv.rc
-@@ -615,10 +583,6 @@ vendor/lib64/libqmiservices.so
+@@ -615,10 +579,6 @@ vendor/lib64/libqmiservices.so
  vendor/lib64/libsmemlog.so
  vendor/lib64/libsubsystem_control.so
  
@@ -531,7 +554,7 @@ index d01b7c9..037d803 100644
  # QSPM
  vendor/lib64/vendor.qti.qspmhal@1.0.so
  
-@@ -638,7 +602,7 @@ system_ext/etc/permissions/qti_libpermissions.xml
+@@ -638,7 +598,7 @@ system_ext/etc/permissions/qti_libpermissions.xml
  system_ext/etc/permissions/qti_permissions.xml
  system_ext/etc/permissions/telephony_system-ext_privapp-permissions-qti.xml
  system_ext/framework/qcrilhook.jar
@@ -540,7 +563,7 @@ index d01b7c9..037d803 100644
  system_ext/priv-app/qcrilmsgtunnel/qcrilmsgtunnel.apk
  
  # RIL
-@@ -680,7 +644,50 @@ vendor/etc/qcril_database/upgrade/config/6.0_config.sql;FILEGROUP=proprietary_ri
+@@ -680,7 +640,50 @@ vendor/etc/qcril_database/upgrade/config/6.0_config.sql;FILEGROUP=proprietary_ri
  vendor/etc/qcril_database/upgrade/config/7.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
  vendor/etc/qcril_database/upgrade/config/8.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
  vendor/etc/qcril_database/upgrade/config/9.0_config.sql;FILEGROUP=proprietary_rildb_config_sql_files
@@ -592,7 +615,7 @@ index d01b7c9..037d803 100644
  vendor/etc/qcril_database/upgrade/other/2_version_add_wps_config_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
  vendor/etc/qcril_database/upgrade/other/3_version_update_wps_config_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
  vendor/etc/qcril_database/upgrade/other/6_version_change_property_table_qcrilnr.sql;FILEGROUP=proprietary_rildb_other_sql_files
-@@ -808,7 +815,6 @@ system_ext/lib64/libdiag_system.so
+@@ -808,7 +811,6 @@ system_ext/lib64/libdiag_system.so
  system_ext/lib64/libimscamera_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimscamera_jni.so
  system_ext/lib64/libimsmedia_jni.so;SYMLINK=system_ext/priv-app/ims/lib/arm64/libimsmedia_jni.so
  system_ext/lib64/vendor.qti.ImsRtpService-V1-ndk.so
@@ -600,7 +623,7 @@ index d01b7c9..037d803 100644
  system_ext/lib64/vendor.qti.imsrtpservice@3.0.so
  system_ext/lib64/vendor.qti.imsrtpservice@3.1.so
  system_ext/priv-app/ims/ims.apk
-@@ -963,20 +969,10 @@ vendor/lib64/vendor.qti.hardware.trustedui@1.2.so
+@@ -963,20 +965,10 @@ vendor/lib64/vendor.qti.hardware.trustedui@1.2.so
  
  # Venus firmware
  vendor/firmware/venus_4mb.mbn
@@ -621,7 +644,7 @@ index d01b7c9..037d803 100644
  vendor/firmware/venus_v7.mbn
  
  # VPP
-@@ -997,73 +993,5 @@ vendor/lib64/libwvhidl.so
+@@ -997,73 +989,5 @@ vendor/lib64/libwvhidl.so
  vendor/bin/cnss-daemon
  vendor/etc/init/init.vendor.wlan.rc
  

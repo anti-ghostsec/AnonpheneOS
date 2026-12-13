@@ -1,0 +1,20 @@
+Drop MotoEuicc: it only pulls in LineageOS's EuiccPolicy, which turns on Google's eSIM
+manager (EuiccGoogle). AnonpheneOS leaves that out (it needs Google Play services), and
+the build checks every defined module's requirements, so the definition has to go too.
+
+diff --git a/overlay/Android.bp b/overlay/Android.bp
+index 81c890a..f0628c0 100644
+--- a/overlay/Android.bp
++++ b/overlay/Android.bp
+@@ -9,11 +9,3 @@ phony {
+         "FrameworksResMotoCommon",
+     ]
+ }
+-
+-phony {
+-    name: "MotoEuicc",
+-    required: [
+-        "EuiccPolicy",
+-        "EuiccPolicyMoto",
+-    ]
+-}

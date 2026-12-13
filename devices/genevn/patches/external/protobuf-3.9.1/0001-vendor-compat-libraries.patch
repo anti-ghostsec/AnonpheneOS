@@ -1,10 +1,9 @@
 Build only protobuf 3.9.1's two vendor libraries, under the names the blobs link.
-
 diff --git a/Android.bp b/Android.bp
-index d852d62..ea12b0e 100644
+index d852d62..706abfc 100644
 --- a/Android.bp
 +++ b/Android.bp
-@@ -1,59 +1,26 @@
+@@ -1,77 +1,47 @@
 -// Copyright (C) 2009 The Android Open Source Project
 -//
 -// Licensed under the Apache License, Version 2.0 (the "License");
@@ -76,9 +75,11 @@ index d852d62..ea12b0e 100644
          "-Wall",
          "-Werror",
          "-Wno-unused-function",
-@@ -61,17 +28,18 @@ cc_defaults {
+         "-Wno-sign-compare",
          "-Wno-unused-parameter",
          "-Wno-sign-promo",
++        // 2019 code: newer Clang flags "virtual" inside a final class.
++        "-Wno-unnecessary-virtual-specifier",
      ],
 -
 -    target: {
@@ -104,7 +105,7 @@ index d852d62..ea12b0e 100644
      srcs: [
          "src/google/protobuf/any_lite.cc",
          "src/google/protobuf/arena.cc",
-@@ -101,80 +69,42 @@ cc_defaults {
+@@ -101,80 +71,42 @@ cc_defaults {
          "src/google/protobuf/stubs/time.cc",
          "src/google/protobuf/wire_format_lite.cc",
      ],
@@ -218,7 +219,7 @@ index d852d62..ea12b0e 100644
          "src/google/protobuf/any.cc",
          "src/google/protobuf/any.pb.cc",
          "src/google/protobuf/api.pb.cc",
-@@ -229,633 +159,6 @@ cc_defaults {
+@@ -229,633 +161,6 @@ cc_defaults {
          "src/google/protobuf/wire_format.cc",
          "src/google/protobuf/wrappers.pb.cc",
      ],

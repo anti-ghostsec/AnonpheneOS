@@ -37,6 +37,16 @@ endif
 ifneq ($(wildcard $(ANONPHENE_KERNEL_DIR)/dtbo.img),)
   BOARD_PREBUILT_DTBOIMAGE := $(ANONPHENE_KERNEL_DIR)/dtbo.img
 endif
+# A module named twice in a load list (LineageOS's sm7435 lists have qcom_wdt_core.ko twice)
+# would get two copy rules; keep only its first place, since the order is the load order.
+define anonphene-uniq
+$(if $(1),$(firstword $(1)) $(call anonphene-uniq,$(filter-out $(firstword $(1)),$(1))))
+endef
+BOOT_KERNEL_MODULES := $(strip $(call anonphene-uniq,$(BOOT_KERNEL_MODULES)))
+BOARD_VENDOR_KERNEL_MODULES_LOAD := $(strip $(call anonphene-uniq,$(BOARD_VENDOR_KERNEL_MODULES_LOAD)))
+BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD := $(strip $(call anonphene-uniq,$(BOARD_VENDOR_RAMDISK_KERNEL_MODULES_LOAD)))
+BOARD_VENDOR_RAMDISK_RECOVERY_KERNEL_MODULES_LOAD := $(strip $(call anonphene-uniq,$(BOARD_VENDOR_RAMDISK_RECOVERY_KERNEL_MODULES_LOAD)))
+
 # Modules the vendor ramdisk needs to boot (LineageOS: BOOT_KERNEL_MODULES); every module also
 # goes to vendor_dlkm (BOARD_VENDOR_KERNEL_MODULES, from kernel.mk).
 ifneq ($(BOOT_KERNEL_MODULES),)
@@ -59,6 +69,9 @@ ifeq ($(BOARD_USES_QCOM_HARDWARE),true)
   $(call project-set-path,qcom-data-ipa-cfg-mgr,vendor/qcom/opensource/data-ipa-cfg-mgr)
   $(call project-set-path,qcom-dataservices,vendor/qcom/opensource/dataservices)
   $(call project-set-path,qcom-wlan,hardware/qcom-caf/wlan)
+  # Wi-Fi comes from hardware/qcom-caf/wlan; AOSP's older hardware/qcom/wlan would build a
+  # second wpa_supplicant.conf the Makefile way, which this base refuses.
+  TARGET_USES_HARDWARE_QCOM_WLAN := false
 endif
 
 endif # TARGET_KERNEL_SOURCE
